@@ -1,0 +1,2918 @@
+<!DOCTYPE html>
+<html lang="ko" class="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#bcd8ff">
+<title>테트라스퀘어 v2.01</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+    :root {
+        /* 배경 */
+        --bg-1: #dcebff;
+        --bg-2: #bcd8ff;
+        --bg-3: #9cc4ff;
+        --glow-1: rgba(255, 255, 255, 0.65);
+        --glow-2: rgba(255, 255, 255, 0.35);
+        --fg: #ffffff;      /* 배경 위 글자색 */
+        /* 브랜드 */
+        --brand: #2f8ff0;
+        --brand-2: #1d6fe0;
+        --brand-ink: #1a5fb4;
+        --accent: #5ad1ff;
+        --gold: #ffc531;
+        --gold-off: rgba(255, 255, 255, 0.28);
+        --danger: #f25c5c;
+        /* 판 */
+        --panel: rgba(255, 255, 255, 0.97);
+        --cell-empty: #f0f6ff;
+        --cell-hover: #e2eeff;
+        --cell-number: #ffffff;
+        --ring: #bed6ff;
+        --num: #2f6fe0;
+        /* 유리 */
+        --glass: rgba(255, 255, 255, 0.13);
+        --glass-line: rgba(255, 255, 255, 0.28);
+        /* 모달 */
+        --ink: #1f2a3d;
+        --ink-soft: #66748a;
+        --surface: #ffffff;
+        --surface-2: #f1f5fb;
+        --line: #e1e9f4;
+
+        --font: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+
+        /* 화면 높이: 주소창이 나타나도 판 크기가 흔들리지 않도록 svh(작은 뷰포트)를 우선 사용 */
+        --vh: 100vh;
+        --reserve: 330px;   /* 판을 뺀 나머지(제목·상태바·버튼)가 차지하는 높이 */
+        --board-size: min(540px, calc(100vw - 52px), max(260px, calc(var(--vh) - var(--reserve))));
+        --safe-top: env(safe-area-inset-top, 0px);
+        --safe-right: env(safe-area-inset-right, 0px);
+        --safe-bottom: env(safe-area-inset-bottom, 0px);
+        --safe-left: env(safe-area-inset-left, 0px);
+    }
+    :root.light {
+        --fg: #1f2a3d;
+        --glass: rgba(31, 42, 61, 0.06);
+        --glass-line: rgba(31, 42, 61, 0.14);
+    }
+    :root.light h1 { text-shadow: 0 2px 10px rgba(255, 255, 255, 0.7); }
+    /* 다음 단계 버튼: 바탕은 옆 버튼들과 같고, 숫자 색 테두리·글자로만 강조한다 */
+    :root.light .btn-primary:not(.ready) {
+        background: var(--glass);
+        border: 2px solid var(--next-ink, var(--num));
+        color: var(--next-ink, var(--num));
+        box-shadow: none;
+    }
+    @media (hover: hover) {
+        :root.light .btn-primary:not(.ready):hover { background: rgba(31, 42, 61, 0.1); }
+    }
+    :root.light #board-panel { box-shadow: 0 18px 44px rgba(31, 42, 61, 0.16), 0 0 0 6px rgba(31, 42, 61, 0.05); }
+    :root.light .icon-btn { filter: none; }
+    @media (hover: hover) {
+        :root.light .btn-glass:hover { background: rgba(31, 42, 61, 0.1); }
+    }
+
+    @supports (height: 100svh) {
+        :root { --vh: 100svh; }
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; }
+    html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+
+    body {
+        min-height: 100vh;
+        min-height: 100dvh;
+        padding: max(18px, var(--safe-top)) max(14px, var(--safe-right))
+                 max(22px, var(--safe-bottom)) max(14px, var(--safe-left));
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        background:
+            radial-gradient(circle at 12% 8%, var(--glow-1) 0%, transparent 38%),
+            radial-gradient(circle at 92% 88%, var(--glow-2) 0%, transparent 42%),
+            linear-gradient(160deg, var(--bg-1) 0%, var(--bg-2) 58%, var(--bg-3) 100%);
+        background-attachment: fixed;
+        font-family: var(--font);
+        color: var(--fg);
+        -webkit-tap-highlight-color: transparent;
+        -webkit-touch-callout: none;
+        overscroll-behavior: none;
+        overflow-x: hidden;
+    }
+
+    button {
+        font-family: inherit;
+        touch-action: manipulation;
+    }
+
+    svg.icon {
+        width: 1.1em;
+        height: 1.1em;
+        flex: none;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2.2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    /* ---------- 떠다니는 배경 빛 ----------
+       버튼처럼 보이지 않도록, 테두리 없이 가장자리가 스르르 사라지는 둥근 빛만 쓴다 */
+    .bg-deco {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        overflow: hidden;
+        pointer-events: none;
+    }
+    .bg-deco span {
+        position: absolute;
+        background: radial-gradient(closest-side, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.2) 55%, rgba(255, 255, 255, 0));
+        animation: drift 26s ease-in-out infinite alternate;
+    }
+    .bg-deco span:nth-child(1) { width: 340px; height: 340px; left: -8%; top: 4%; }
+    .bg-deco span:nth-child(2) { width: 220px; height: 220px; left: 74%; top: -4%;  animation-duration: 22s; }
+    .bg-deco span:nth-child(3) { width: 380px; height: 380px; left: 70%; top: 48%; animation-duration: 30s; }
+    .bg-deco span:nth-child(4) { width: 260px; height: 260px; left: -6%; top: 62%; animation-duration: 24s; }
+    .bg-deco span:nth-child(5) { width: 180px; height: 180px; left: 40%; top: -6%;  animation-duration: 18s; }
+    .bg-deco span:nth-child(6) { width: 300px; height: 300px; left: 34%; top: 78%; animation-duration: 28s; }
+
+    /* ---------- 배치: 세로는 위→판→아래, 가로 모바일은 판 | 나머지 ---------- */
+    #layout {
+        position: relative;
+        z-index: 1;
+        width: 100%;
+        display: grid;
+        grid-template-areas: "top" "board" "side";
+        justify-items: center;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+    #top  { grid-area: top; width: 100%; display: flex; flex-direction: column; align-items: center; }
+    #board-area { grid-area: board; }
+    #side { grid-area: side; width: 100%; display: flex; flex-direction: column; align-items: center; }
+
+    /* ---------- 브랜드 ---------- */
+    .brand {
+        grid-column: 2;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+    }
+    .logo {
+        width: 40px;
+        height: 40px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 3px;
+        transform: rotate(-8deg);
+        filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.25));
+    }
+    .logo i { border-radius: 5px; }
+    .logo i:nth-child(1) { background: #ff6b6b; }
+    .logo i:nth-child(2) { background: #fab005; }
+    .logo i:nth-child(3) { background: #20c997; }
+    .logo i:nth-child(4) { background: #5ad1ff; }
+
+    h1 {
+        margin: 0;
+        font-size: 38px;
+        font-weight: 900;
+        letter-spacing: -1px;
+        text-shadow: 0 3px 14px rgba(0, 0, 0, 0.3);
+    }
+
+    #version-badge {
+        padding: 5px 10px 4px;
+        border: none;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #ffd43b, #ff922b);
+        color: #5a2a00;
+        font-size: 15px;
+        font-weight: 900;
+        letter-spacing: 0.5px;
+        cursor: pointer;
+        box-shadow: 0 4px 14px rgba(255, 146, 43, 0.45);
+        transform: translateY(-6px) rotate(6deg);
+        transition: transform 0.2s;
+    }
+    #version-badge:active { transform: translateY(-6px) rotate(6deg) scale(0.94); }
+
+    /* ---------- 상태 바 ---------- */
+    .glass {
+        background: var(--glass);
+        border: 1px solid var(--glass-line);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+    }
+
+    #hud {
+        width: calc(var(--board-size) + 20px);
+        max-width: 100%;
+        margin-bottom: 14px;
+        padding: 8px;
+        border-radius: 18px;
+        /* 시간은 가운데 그대로, 칠한 칸 수는 시간 오른쪽에 */
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        column-gap: 12px;
+        box-shadow: 0 8px 24px rgba(4, 20, 60, 0.25);
+    }
+    #hud .hud-timer { grid-column: 2; grid-row: 1; }
+
+    .hud-count {
+        grid-column: 3;
+        grid-row: 1;
+        justify-self: end;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 2px 7px 2px 6px;
+        border-radius: 999px;
+        background: var(--glass);
+        border: 1px solid var(--glass-line);
+        font-size: 16px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        visibility: hidden;
+    }
+    .hud-count.show { visibility: visible; }
+    /* 설정: 칸 수 위치 (오른쪽 기본 / 왼쪽 / 표시 안 함) */
+    #hud.count-left .hud-count { grid-column: 1; justify-self: start; }
+    #hud.count-off .hud-count { display: none; }
+    .hud-count i {
+        width: 8px;
+        height: 8px;
+        border-radius: 3px;
+        background: var(--c, var(--brand));
+        box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.7);
+    }
+    /* "칠한 칸 / 숫자": 같은 크기·같은 줄에 맞춘다 */
+    .hud-count .frac {
+        display: inline-flex;
+        align-items: baseline;
+        line-height: 1.2;
+    }
+    .hud-count .frac b { font-weight: 800; }
+    .hud-count .frac span { padding: 0 1px; opacity: 0.6; }
+    .hud-count .frac em { font-style: normal; text-align: left; opacity: 0.75; }
+
+    /* 제목 줄: 제목은 가운데 */
+    #title-row {
+        width: calc(var(--board-size) + 20px);
+        max-width: 100%;
+        margin-bottom: 14px;
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        column-gap: 8px;
+    }
+
+    /* 전체 화면·설정 버튼: 제목 줄 오른쪽, 아이콘만 */
+    .title-tools { grid-column: 3; justify-self: end; display: flex; gap: 2px; }
+    .icon-btn {
+        width: 42px;
+        height: 42px;
+        padding: 0;
+        border: none;
+        background: none;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        color: var(--fg);
+        cursor: pointer;
+        filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.25));
+        transition: transform 0.15s, opacity 0.2s;
+    }
+    .icon-btn[hidden] { display: none; }
+    .icon-btn .icon { width: 28px; height: 28px; transition: transform 0.3s; }
+    .icon-btn:active { transform: scale(0.9); }
+    @media (hover: hover) { #settings-button:hover .icon { transform: rotate(40deg); } }
+    @media (hover: hover) { #fullscreen-button:hover .icon { transform: scale(1.12); } }
+
+    .hud-timer {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 7px;
+        font-size: 24px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.5px;
+    }
+    /* 시작 전·멈춤은 흐리게, 도는 중에는 아이콘과 시간 모두 또렷하게
+       (계속 움직이는 애니메이션은 배터리를 먹어서 쓰지 않는다) */
+    .hud-timer .icon,
+    .hud-timer #timer { opacity: 0.6; transition: opacity 0.3s; }
+    .hud-timer .icon { width: 20px; height: 20px; }
+    .hud-timer.running .icon,
+    .hud-timer.running #timer { opacity: 1; }
+    /* 소수점 아래는 작고 옅게, 폭을 고정해 자릿수가 바뀌어도 분:초가 흔들리지 않게 */
+    #timer-frac {
+        display: inline-block;
+        min-width: 2.4ch;
+        margin-left: 1px;
+        font-size: 0.66em;
+        font-weight: 700;
+        opacity: 0.65;
+        text-align: left;
+    }
+
+
+    /* ---------- 판 ---------- */
+    #board-panel {
+        padding: 10px;
+        border-radius: 24px;
+        background: var(--panel);
+        box-shadow:
+            0 24px 60px rgba(4, 20, 60, 0.45),
+            0 0 0 6px rgba(255, 255, 255, 0.14);
+    }
+
+    #board {
+        --r: 8px;
+        position: relative;
+        width: var(--board-size);
+        height: var(--board-size);
+        display: grid;
+        gap: 4px;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+    }
+
+    .cell {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        border-radius: var(--r);
+        background: var(--cell-empty);
+        font-weight: 800;
+        line-height: 1;
+        cursor: pointer;
+        transition: background-color 0.25s, box-shadow 0.25s, transform 0.15s;
+    }
+
+    .number-cell {
+        background: var(--cell-number);
+        color: var(--num);
+        font-weight: 900;
+        box-shadow: inset 0 0 0 2px var(--ring), 0 2px 4px rgba(26, 95, 180, 0.12);
+    }
+
+    @media (hover: hover) {
+        .cell:not(.owned):not(.preview):hover { background: var(--cell-hover); }
+        .number-cell:not(.owned):not(.preview):hover {
+            background: #fff;
+            box-shadow: inset 0 0 0 2px var(--brand), 0 0 0 4px rgba(47, 143, 240, 0.2);
+        }
+    }
+
+    /* 칠하는 중: 칸이 하나씩 조각으로 보인다 */
+    #board.locked, #board.locked .cell { cursor: default; }
+
+    .cell.preview {
+        background: var(--c);
+        color: #fff;
+        box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.12);
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+        transform: scale(0.94);
+    }
+
+    /* 완성된 블록: 칸 경계는 그대로 두고 칸마다 색을 칠한다 */
+    .cell.owned {
+        background: var(--c);
+        box-shadow: none;
+        color: #fff;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+        animation: tileIn 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+    }
+    .cell.owned.win { animation: tileWin 0.6s ease both; }
+
+    /* ---------- 아래 버튼 ---------- */
+    .button-container {
+        width: calc(var(--board-size) + 20px);
+        max-width: 100%;
+        margin-top: 14px;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 10px;
+    }
+    .button-container button {
+        min-height: 50px;
+        padding: 10px 12px;
+        border-radius: 16px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 7px;
+        font-size: 16px;
+        font-weight: 800;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: transform 0.15s, background-color 0.2s, box-shadow 0.2s;
+    }
+    .btn-glass {
+        border: 1px solid var(--glass-line);
+        background: var(--glass);
+        color: var(--fg);
+        backdrop-filter: blur(14px);
+        -webkit-backdrop-filter: blur(14px);
+    }
+    .btn-primary {
+        border: none;
+        background: #fff;
+        color: var(--brand-ink);
+        box-shadow: 0 8px 20px rgba(4, 20, 60, 0.3);
+    }
+    /* 다 풀었을 때: 고른 배경색의 진한 쪽으로 채우고, 같은 계열 빛이 번진다 */
+    .btn-primary.ready {
+        --ready-ink: var(--next-ink, var(--num));
+        --halo: color-mix(in srgb, var(--num) 30%, transparent);
+        --halo-off: color-mix(in srgb, var(--num) 8%, transparent);
+        --drop: color-mix(in srgb, var(--num) 35%, transparent);
+        background: linear-gradient(135deg, var(--bg-2), var(--bg-3));
+        border: 2px solid var(--ready-ink);
+        color: var(--ready-ink);
+        color: color-mix(in srgb, var(--ready-ink) 80%, #000);
+        box-shadow: 0 0 0 4px var(--halo), 0 8px 22px var(--drop);
+        animation: readyPulse 1.6s ease-in-out infinite;
+    }
+    @media (hover: hover) {
+        .btn-glass:hover { background: rgba(255, 255, 255, 0.22); transform: translateY(-2px); }
+        .btn-primary:hover { transform: translateY(-2px); }
+    }
+    .button-container button:active { transform: scale(0.96); transition-duration: 0.05s; }
+
+    /* ---------- 모달 ---------- */
+    .modal {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        padding: max(16px, var(--safe-top)) max(16px, var(--safe-right))
+                 max(16px, var(--safe-bottom)) max(16px, var(--safe-left));
+        display: none;
+        justify-content: center;
+        align-items: center;
+        background: rgba(6, 18, 46, 0.6);
+        backdrop-filter: blur(6px);
+        -webkit-backdrop-filter: blur(6px);
+    }
+    .modal.open { display: flex; }
+
+    .modal-content {
+        position: relative;
+        width: 100%;
+        max-width: 440px;
+        max-height: 90vh;
+        max-height: 90dvh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding: 28px 26px 24px;
+        border-radius: 26px;
+        background: var(--surface);
+        color: var(--ink);
+        text-align: center;
+        box-shadow: 0 30px 80px rgba(4, 20, 60, 0.5);
+        animation: modalIn 0.35s cubic-bezier(0.34, 1.4, 0.64, 1) both;
+    }
+    .modal h2 {
+        margin: 0 0 16px;
+        color: var(--ink);
+        font-size: 24px;
+        font-weight: 900;
+        letter-spacing: -0.5px;
+    }
+    .modal-x {
+        position: absolute;
+        top: 14px;
+        right: 14px;
+        width: 36px;
+        height: 36px;
+        border: none;
+        border-radius: 12px;
+        background: var(--surface-2);
+        color: var(--ink-soft);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        cursor: pointer;
+    }
+
+    .modal-btn {
+        min-height: 50px;
+        padding: 12px 20px;
+        border: none;
+        border-radius: 16px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 8px;
+        background: linear-gradient(135deg, var(--brand), var(--brand-2));
+        color: #fff;
+        font-size: 17px;
+        font-weight: 800;
+        cursor: pointer;
+        box-shadow: 0 8px 18px rgba(29, 111, 224, 0.3);
+        transition: transform 0.15s, filter 0.2s;
+    }
+    .modal-btn:active { transform: scale(0.97); }
+    .modal-btn.sub { background: var(--surface-2); color: var(--brand-ink); box-shadow: none; }
+    .modal-btn.danger { background: var(--danger); box-shadow: 0 8px 18px rgba(242, 92, 92, 0.3); }
+    @media (hover: hover) { .modal-btn:hover { filter: brightness(1.06); } }
+    .modal-btn:focus { outline: none; }
+    .modal-btn:focus-visible { outline: 3px solid rgba(47, 143, 240, 0.45); outline-offset: 2px; }
+
+    /* 설정 창: 지금 고른 배경색 그라데이션을 그대로 쓴다 */
+    #settings-modal .modal-content {
+        background: linear-gradient(160deg, var(--bg-1) 0%, var(--bg-2) 58%, var(--bg-3) 100%);
+    }
+    #settings-modal .setting-row { background: rgba(255, 255, 255, 0.6); }
+    #settings-modal .segment { background: rgba(31, 42, 61, 0.08); }
+    .setting-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        text-align: left;
+    }
+    .setting-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 16px;
+        border-radius: 16px;
+        background: var(--surface-2);
+    }
+    .setting-row.col { flex-direction: column; align-items: stretch; }
+    .setting-name { font-size: 16px; font-weight: 800; color: var(--ink); }
+    .setting-note { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+    .reset-btn {
+        flex-shrink: 0;
+        min-height: 40px;
+        padding: 8px 16px;
+        border: 1.5px solid currentColor;
+        border-radius: 12px;
+        background: #fff;
+        color: #d13c3c;
+        font-size: 14px;
+        font-weight: 800;
+        cursor: pointer;
+    }
+    .reset-btn:active { transform: scale(0.96); }
+    .sound-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .sound-row .setting-row { padding: 14px; gap: 10px; }
+    .setting-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .volume { display: flex; align-items: center; gap: 8px; transition: opacity 0.2s; }
+    .setting-row.off .volume { opacity: 0.4; }
+    .segment {
+        padding: 3px;
+        border-radius: 12px;
+        background: var(--line);
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 3px;
+        flex-shrink: 0;
+    }
+    .segment button {
+        min-width: 52px;
+        padding: 7px 10px;
+        border: none;
+        border-radius: 9px;
+        background: transparent;
+        color: var(--ink-soft);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 800;
+        cursor: pointer;
+        transition: background-color 0.2s, color 0.2s;
+    }
+    .segment button[aria-checked="true"] {
+        background: #fff;
+        color: var(--brand-ink);
+        box-shadow: 0 2px 6px rgba(31, 42, 61, 0.12);
+    }
+    .volume input {
+        --p: 50%;
+        flex: 1;
+        min-width: 0;
+        height: 6px;
+        margin: 11px 0;
+        border-radius: 3px;
+        background: linear-gradient(to right, var(--brand) var(--p), #d5dde9 var(--p));
+        -webkit-appearance: none;
+        appearance: none;
+        cursor: pointer;
+    }
+    .volume input::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 0 0 2px var(--brand), 0 2px 5px rgba(0, 0, 0, 0.2);
+    }
+    .volume input::-moz-range-thumb {
+        width: 22px;
+        height: 22px;
+        border: none;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 0 0 2px var(--brand), 0 2px 5px rgba(0, 0, 0, 0.2);
+    }
+    .volume input:disabled { cursor: default; }
+    .vol-val {
+        min-width: 26px;
+        color: var(--ink-soft);
+        font-size: 14px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+    }
+    .swatches {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 10px;
+    }
+    .swatch {
+        position: relative;
+        aspect-ratio: 1;
+        padding: 0;
+        border: none;
+        border-radius: 14px;
+        background: linear-gradient(160deg, var(--s1) 0%, var(--s2) 58%, var(--s3) 100%);
+        box-shadow: inset 0 0 0 1px rgba(31, 42, 61, 0.12);
+        cursor: pointer;
+        transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .swatch:active { transform: scale(0.94); }
+    .swatch[aria-checked="true"] { box-shadow: inset 0 0 0 1px rgba(31, 42, 61, 0.12), 0 0 0 3px var(--surface), 0 0 0 5px var(--brand); }
+    .swatch[aria-checked="true"]::after {
+        content: '✓';
+        position: absolute;
+        inset: 0;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        color: var(--ink);
+        font-size: 20px;
+        font-weight: 900;
+    }
+    .switch {
+        position: relative;
+        flex: none;
+        width: 40px;
+        height: 24px;
+        padding: 0;
+        border: none;
+        border-radius: 12px;
+        background: #cfd8e6;
+        cursor: pointer;
+        transition: background-color 0.2s;
+    }
+    .switch::after {
+        content: '';
+        position: absolute;
+        top: 3px;
+        left: 3px;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+        transition: transform 0.2s;
+    }
+    .switch[aria-checked="true"] { background: var(--brand); }
+    .switch[aria-checked="true"]::after { transform: translateX(16px); }
+
+    .modal-actions {
+        margin-top: 22px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    /* 단계 선택 */
+    #stage-modal .modal-content { max-width: 480px; }
+
+    #tabs {
+        margin-bottom: 14px;
+        padding: 4px;
+        border-radius: 16px;
+        background: var(--surface-2);
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 4px;
+    }
+    #tabs[hidden], #stage-bar[hidden] { display: none; }
+    /* STAGE 안: 탭 자리에 '목록' 버튼과 STAGE 이름. 높이는 탭과 같게 */
+    #stage-bar {
+        height: 54px;
+        margin-bottom: 14px;
+        padding: 0 12px 0 6px;
+        border-radius: 16px;
+        background: var(--surface-2);
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap;
+    }
+    #stage-bar b { display: block; font-size: 17px; font-weight: 900; color: var(--num); line-height: 1.25; }
+    #stage-bar small { font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+    #stage-back {
+        justify-self: start;
+        height: 44px;
+        padding: 0 12px 0 8px;
+        border: none;
+        border-radius: 12px;
+        background: #fff;
+        color: var(--ink);
+        font-size: 14px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        gap: 2px;
+        cursor: pointer;
+        box-shadow: 0 2px 8px rgba(31, 42, 61, 0.12);
+    }
+    #stage-stars { justify-self: end; font-size: 12px; font-weight: 700; color: var(--ink-soft); }
+    .tab {
+        padding: 8px 2px 7px;
+        border: none;
+        border-radius: 12px;
+        background: transparent;
+        color: var(--ink-soft);
+        font-size: 15px;
+        font-weight: 800;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 2px;
+        transition: background-color 0.2s, color 0.2s;
+    }
+    .tab small { font-size: 11px; font-weight: 600; opacity: 0.8; }
+    .tab[aria-selected="true"] {
+        background: #fff;
+        color: var(--num);
+        box-shadow: 0 2px 8px rgba(31, 42, 61, 0.12);
+    }
+
+    /* 내용 칸: 높이는 fitPanel()이 자유 탭에 맞춰 정한다.
+       버튼 그림자·눌림이 잘리지 않게 쪽마다 안쪽 여백을 두고 그만큼 바깥으로 넓힌다 */
+    #panel {
+        position: relative;
+        margin: 0 -8px;
+        overflow: hidden;
+    }
+    /* 단계 쪽: 한 쪽에 5×3개씩, 좌우로 밀거나 화살표로 넘긴다 */
+    .stage-pages {
+        height: 100%;
+        display: flex;
+        overflow: hidden;   /* 넘기기는 addSwipe()가 직접 한다 (한 번에 한 쪽만) */
+    }
+    .stage-pages, .stage-pages * { touch-action: pan-y; }
+    .stage-pages .stage-btn:disabled { pointer-events: none; }   /* 잠긴 버튼 위에서도 밀 수 있게 */
+    .stage-grid {
+        flex: 0 0 100%;
+        height: 100%;
+        padding: 4px 8px 8px;
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        grid-template-rows: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+    }
+    #pager {
+        margin-top: 10px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 10px;
+    }
+    #pager.off { visibility: hidden; }   /* 자유 탭: 창 크기는 그대로 두고 감추기만 */
+    .page-arrow {
+        width: 44px;
+        height: 40px;
+        padding: 0;
+        border: none;
+        border-radius: 12px;
+        background: var(--surface-2);
+        color: var(--num);
+        font-size: 19px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        cursor: pointer;
+    }
+    .page-arrow:disabled { color: #c3ccd9; cursor: default; }
+    #page-dots { display: flex; }
+    #page-dots button { padding: 12px 5px; border: none; background: none; cursor: pointer; }
+    #page-dots button::before {
+        content: '';
+        display: block;
+        width: 9px;
+        height: 9px;
+        border-radius: 5px;
+        background: #cfd8e5;
+        transition: width 0.2s, background-color 0.2s;
+    }
+    #page-dots button[aria-current="true"]::before { width: 22px; background: var(--num); }
+    .stage-btn {
+        min-width: 0;
+        min-height: 0;
+        padding: 2px;
+        border: 1.5px solid var(--line);
+        border-radius: 16px;
+        background: #fff;
+        color: var(--ink);
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        gap: 2px;
+        transition: transform 0.12s, border-color 0.2s;
+    }
+    @media (hover: hover) { .stage-btn:hover:not(:disabled) { border-color: var(--num); } }
+    .stage-btn:active:not(:disabled) { transform: scale(0.95); }
+    .stage-btn .no { font-size: 20px; font-weight: 900; line-height: 1.1; }
+    .stage-btn .sz { font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+    .stage-btn .st { font-size: 12px; letter-spacing: 1px; color: #d5dce7; }
+    .stage-btn .st .on { color: var(--gold); }
+    .stage-btn.cleared { background: var(--cell-empty); border-color: var(--ring); }
+    /* 지금 하는 단계: 고른 배경색 그라데이션으로 채우고 숫자 색으로 테두리·글자 */
+    .stage-btn.current {
+        border: 2px solid var(--num);
+        background: linear-gradient(135deg, var(--bg-2), var(--bg-3));
+        color: var(--num);
+        color: color-mix(in srgb, var(--num) 80%, #000);
+        box-shadow: 0 6px 14px rgba(31, 42, 61, 0.15);
+        box-shadow: 0 6px 14px color-mix(in srgb, var(--num) 30%, transparent);
+    }
+    .stage-btn.current .sz { color: inherit; opacity: 0.75; }
+    .stage-btn.current .st { color: rgba(255, 255, 255, 0.75); }
+    .stage-btn.current .st .on { color: var(--gold); }
+    .stage-btn:disabled {
+        background: var(--surface-2);
+        border-color: transparent;
+        color: #a9b4c4;
+        cursor: not-allowed;
+    }
+    .stage-btn:disabled .icon { width: 18px; height: 18px; }
+    .stage-btn:disabled .no + .icon { width: 14px; height: 14px; }   /* 잠긴 STAGE: 번호 아래 작은 자물쇠 */
+
+    .free-grid {
+        padding: 4px 8px 8px;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+    }
+    .free-btn {
+        min-height: 62px;
+        padding: 13px 4px 10px;
+        border: 1.5px solid var(--line);
+        border-radius: 16px;
+        background: #fff;
+        color: var(--ink);
+        font-size: 17px;
+        font-weight: 900;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+    }
+    .free-btn small { font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+    @media (hover: hover) { .free-btn:hover { border-color: var(--num); } }
+    /* 무작위: 크기 버튼 9개(3×3) 아래 가운데(12×12 바로 아래). 모양은 다른 크기 버튼과 똑같이 */
+    .free-btn.rnd {
+        grid-column: 2;
+        justify-content: center;
+        min-height: 0;
+        height: 50px;
+        padding: 0 4px;
+    }
+
+    /* 게임 방법 · 새 기능 목록 */
+    .feature-list {
+        margin: 4px 0 0;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        text-align: left;
+    }
+    .feature-list li {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 12px;
+        border-radius: 14px;
+        background: var(--surface-2);
+        color: var(--ink);
+        font-size: 15px;
+        font-weight: 600;
+        line-height: 1.45;
+    }
+    .feature-list .ico {
+        flex: none;
+        width: 36px;
+        height: 36px;
+        border-radius: 11px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-size: 18px;
+        background: #fff;
+        box-shadow: 0 2px 6px rgba(31, 42, 61, 0.1);
+    }
+    .feature-list b { color: var(--brand-ink); }
+
+    .howto-demo {
+        width: 148px;
+        margin: 0 auto 16px;
+        padding: 6px;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 4px 14px rgba(31, 42, 61, 0.12);
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        grid-template-rows: repeat(4, 1fr);
+        gap: 3px;
+        aspect-ratio: 1;
+    }
+    /* 게임 판과 같은 구도: 칸마다 따로 칠한다 */
+    .howto-demo span {
+        border-radius: 6px;
+        background: var(--cell-empty);
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        color: #fff;
+        font-size: 15px;
+        font-weight: 900;
+        text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    }
+    .howto-demo .n {
+        background: var(--cell-number);
+        color: var(--num);
+        text-shadow: none;
+        box-shadow: inset 0 0 0 2px var(--ring);
+    }
+
+    .v2-hero {
+        width: 76px;
+        height: 76px;
+        margin: 0 auto 12px;
+        border-radius: 24px;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        background: linear-gradient(135deg, #ffd43b, #ff922b);
+        color: #5a2a00;
+        font-size: 24px;
+        font-weight: 900;
+        box-shadow: 0 10px 24px rgba(255, 146, 43, 0.4);
+        transform: rotate(-6deg);
+    }
+    .modal .sub-title { margin: -8px 0 18px; color: var(--ink-soft); font-size: 14px; }
+
+    /* 클리어 */
+    #clear-stars {
+        margin: 0 0 12px;
+        display: flex;
+        justify-content: center;
+        align-items: flex-end;
+        gap: 6px;
+        line-height: 1;
+    }
+    #clear-stars span { font-size: 46px; color: #e3e9f2; }
+    #clear-stars span:nth-child(2) { font-size: 60px; }
+    #clear-stars span.on { color: var(--gold); text-shadow: 0 4px 14px rgba(255, 197, 49, 0.55); animation: starIn 0.45s ease both; }
+    #clear-stars span.on:nth-child(2) { animation-delay: 0.15s; }
+    #clear-stars span.on:nth-child(3) { animation-delay: 0.3s; }
+
+    .record-card {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        border-radius: 18px;
+        background: var(--surface-2);
+        overflow: hidden;
+    }
+    .record-card div { padding: 12px 8px; }
+    .record-card div + div { border-left: 1px solid var(--line); }
+    .record-card small { display: block; margin-bottom: 4px; color: var(--ink-soft); font-size: 12px; font-weight: 700; }
+    .record-card strong { font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums; }
+    #clear-badge {
+        display: inline-block;
+        margin-top: 10px;
+        padding: 5px 12px;
+        border-radius: 20px;
+        background: #fff4d6;
+        color: #b36b00;
+        font-size: 13px;
+        font-weight: 800;
+    }
+    #clear-hint { margin-top: 8px; color: var(--ink-soft); font-size: 13px; }
+
+    #message-text { margin: 0; color: var(--ink); font-size: 17px; font-weight: 600; line-height: 1.6; word-break: keep-all; }
+    #message-title { margin-bottom: 10px; font-size: 20px; }
+    #message-modal .modal-content { max-width: 340px; padding: 26px 22px 20px; }
+
+    #confetti {
+        position: fixed;
+        inset: 0;
+        z-index: 1100;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+    }
+
+    /* ---------- 애니메이션 ---------- */
+    @keyframes drift {
+        from { transform: translate(0, 0) rotate(0deg); }
+        to { transform: translate(30px, -40px) rotate(40deg); }
+    }
+    @keyframes tileIn {
+        from { transform: scale(0.86); opacity: 0.4; }
+        to { transform: scale(1); opacity: 1; }
+    }
+    @keyframes tileWin {
+        0% { transform: scale(1); }
+        40% { transform: scale(1.06) translateY(-3px); filter: brightness(1.15); }
+        100% { transform: scale(1); }
+    }
+    @keyframes modalIn {
+        from { opacity: 0; transform: translateY(16px) scale(0.96); }
+        to { opacity: 1; transform: none; }
+    }
+    @keyframes starIn {
+        0% { transform: scale(0.2) rotate(-30deg); opacity: 0; }
+        70% { transform: scale(1.25) rotate(8deg); opacity: 1; }
+        100% { transform: scale(1) rotate(0); }
+    }
+    @keyframes readyPulse {
+        0%, 100% { box-shadow: 0 0 0 4px var(--halo), 0 8px 22px var(--drop); }
+        50% { box-shadow: 0 0 0 9px var(--halo-off), 0 8px 22px var(--drop); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { animation: none !important; }
+    }
+
+    /* ---------- 휴대폰·태블릿 절전 ----------
+       떠다니는 배경 빛이 움직이면 그 위의 유리(흐림) 효과를 매 프레임 다시 계산해야 해서
+       발열·배터리 소모가 크다. 터치 기기에서는 빛을 멈추고 흐림 대신 반투명 색만 쓴다. */
+    @media (pointer: coarse) {
+        .bg-deco span { animation: none; }
+        .glass, .btn-glass, .modal {
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+        }
+        :root { --glass: rgba(255, 255, 255, 0.2); }
+        :root.light { --glass: rgba(31, 42, 61, 0.08); }
+        .modal { background: rgba(6, 18, 46, 0.68); }
+    }
+
+    /* ---------- 휴대폰 세로 ---------- */
+    @media (max-width: 620px) {
+        :root {
+            --reserve: 268px;
+            --board-size: min(540px, calc(100vw - 44px), max(230px, calc(var(--vh) - var(--reserve))));
+        }
+        body {
+            justify-content: center;
+            padding: max(12px, var(--safe-top)) max(12px, var(--safe-right))
+                     max(16px, var(--safe-bottom)) max(12px, var(--safe-left));
+        }
+        .brand { gap: 10px; }
+        #title-row { margin-bottom: 10px; }
+        .icon-btn { width: 38px; height: 38px; }
+        .icon-btn .icon { width: 25px; height: 25px; }
+        .logo { width: 30px; height: 30px; gap: 2px; }
+        .logo i { border-radius: 4px; }
+        h1 { font-size: 28px; }
+        #version-badge { font-size: 13px; padding: 4px 8px 3px; }
+        #hud { margin-bottom: 10px; border-radius: 16px; }
+        .hud-timer { font-size: 20px; gap: 5px; }
+        .hud-timer .icon { width: 17px; height: 17px; }
+        #board-panel { padding: 6px; border-radius: 18px; box-shadow: 0 18px 40px rgba(4, 20, 60, 0.45), 0 0 0 4px rgba(255, 255, 255, 0.14); }
+        .button-container { width: calc(var(--board-size) + 12px); margin-top: 10px; gap: 8px; }
+        .button-container button { min-height: 46px; padding: 8px 6px; font-size: 15px; gap: 5px; border-radius: 14px; }
+        #hud, #title-row { width: calc(var(--board-size) + 12px); }
+        .modal-content { padding: 26px 18px 20px; }
+        .stage-grid { gap: 6px; }
+        .tab { font-size: 14px; }
+    }
+
+    /* 키가 작은 휴대폰 세로 (SE 등) */
+    @media (max-width: 620px) and (max-height: 700px) {
+        :root { --reserve: 244px; }
+        #title-row { margin-bottom: 8px; }
+        h1 { font-size: 24px; }
+        .logo { width: 26px; height: 26px; }
+        #hud { margin-bottom: 8px; padding: 6px; }
+        .button-container { margin-top: 8px; }
+        .button-container button { min-height: 44px; }
+    }
+
+    /* 좁은 휴대폰 세로: 하단 버튼 4개가 한 줄에 들어가도록 아이콘을 숨긴다 */
+    @media (max-width: 430px) {
+        .button-container { gap: 6px; }
+        .button-container button { padding: 8px 2px; font-size: 14px; }
+        .button-container .icon { display: none; }
+        /* 버튼이 둘이라 제목을 왼쪽으로 붙여 자리를 만든다 */
+        #title-row { grid-template-columns: auto 1fr; }
+        .brand { grid-column: 1; gap: 8px; }
+        .title-tools { grid-column: 2; gap: 0; }
+    }
+
+    /* 아주 좁은 휴대폰: 제목이 두 줄로 꺾이지 않게 */
+    @media (max-width: 345px) {
+        h1 { font-size: 21px; white-space: nowrap; }
+        .brand { gap: 6px; }
+        #version-badge { font-size: 11px; padding: 3px 6px 2px; }
+    }
+
+    /* 휴대폰 가로: 판은 왼쪽, 나머지는 오른쪽 */
+    @media (orientation: landscape) and (max-height: 560px) {
+        :root {
+            --board-size: min(calc(var(--vh) - 36px - var(--safe-top) - var(--safe-bottom)), calc(100vw - 400px));
+        }
+        body {
+            justify-content: center;
+            padding: max(10px, var(--safe-top)) max(16px, var(--safe-right))
+                     max(10px, var(--safe-bottom)) max(16px, var(--safe-left));
+        }
+        #layout {
+            grid-template-areas: "board top" "board side";
+            grid-template-columns: auto minmax(296px, 320px);
+            column-gap: 22px;
+            justify-content: center;
+            align-items: center;
+        }
+        #top { align-self: end; }
+        #side { align-self: start; }
+        .brand { gap: 10px; }
+        #title-row { margin-bottom: 10px; }
+        .icon-btn { width: 36px; height: 36px; }
+        .icon-btn .icon { width: 24px; height: 24px; }
+        .logo { width: 28px; height: 28px; gap: 2px; }
+        h1 { font-size: 26px; }
+        #version-badge { font-size: 13px; padding: 4px 8px 3px; }
+        #hud, #title-row, .button-container { width: 100%; }
+        #hud { margin-bottom: 0; }
+        .hud-timer { font-size: 18px; gap: 4px; }
+        .hud-timer .icon { width: 16px; height: 16px; }
+        #board-panel { padding: 6px; border-radius: 18px; }
+        .button-container { margin-top: 10px; gap: 8px; }
+        .button-container button { min-height: 44px; padding: 8px 4px; font-size: 14px; gap: 4px; border-radius: 14px; }
+        .button-container { gap: 6px; }
+        .button-container .icon { display: none; }
+        .modal-content { padding: 22px 18px 18px; }
+        #title-row { grid-template-columns: auto 1fr; }
+        .brand { grid-column: 1; gap: 8px; }
+        .title-tools { grid-column: 2; gap: 0; }
+        /* 단계 선택: 스크롤 없이 들어가도록 쪽 넘김을 제목 줄로 올리고, 자유 탭은 두 줄로 */
+        #stage-modal .modal-content { padding-top: 16px; padding-bottom: 12px; }
+        #stage-modal .modal-x { top: 10px; }
+        #stage-modal h2 { margin-bottom: 12px; }
+        #tabs, #stage-bar { margin-bottom: 8px; }
+        #pager { position: absolute; top: 10px; left: 18px; margin: 0; gap: 2px; }
+        .page-arrow { width: 38px; height: 36px; }
+        .stage-grid { gap: 6px; }
+        .stage-btn { gap: 0; border-radius: 12px; }
+        .stage-btn .no { font-size: 15px; line-height: 1; }
+        .stage-btn .sz { font-size: 10px; line-height: 1.1; }
+        .stage-btn .st { font-size: 11px; line-height: 1; }
+        .free-grid { grid-template-columns: repeat(5, 1fr); }
+        .free-btn.rnd { grid-column: auto; height: auto; }
+    }
+</style>
+</head>
+<body>
+    <div class="bg-deco" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+
+    <!-- 아이콘 -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></symbol>
+        <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></symbol>
+        <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+        <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></symbol>
+        <symbol id="i-next" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+        <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+        <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+        <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3"/></symbol>
+        <symbol id="i-shrink" viewBox="0 0 24 24"><path d="M9 4v3a2 2 0 0 1-2 2H4M20 9h-3a2 2 0 0 1-2-2V4M15 20v-3a2 2 0 0 1 2-2h3M4 15h3a2 2 0 0 1 2 2v3"/></symbol>
+        <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+        <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+        <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    </svg>
+
+    <main id="layout">
+        <header id="top">
+            <div id="title-row">
+                <div class="brand">
+                    <span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                    <h1>테트라스퀘어</h1>
+                    <button id="version-badge" title="v2.01에서 바뀐 점!">v2.01</button>
+                </div>
+                <div class="title-tools">
+                    <button id="fullscreen-button" class="icon-btn" title="전체 화면" aria-label="전체 화면" hidden>
+                        <svg class="icon"><use href="#i-expand"/></svg>
+                    </button>
+                    <button id="settings-button" class="icon-btn" title="설정" aria-label="설정">
+                        <svg class="icon"><use href="#i-gear"/></svg>
+                    </button>
+                </div>
+            </div>
+            <div id="hud" class="glass">
+                <div class="hud-timer" id="hud-timer">
+                    <svg class="icon"><use href="#i-clock"/></svg>
+                    <span id="timer"><span id="timer-main">00:00</span><span id="timer-frac">.00</span></span>
+                </div>
+                <div class="hud-count" id="hud-count" aria-live="polite"><i></i><span class="frac"><b id="count-now">0</b><span>/</span><em id="count-goal">0</em></span></div>
+            </div>
+        </header>
+
+        <div id="board-area">
+            <div id="board-panel">
+                <div id="board"></div>
+            </div>
+        </div>
+
+        <section id="side">
+            <div class="button-container">
+                <button id="how-to-play-button" class="btn-glass">
+                    <svg class="icon"><use href="#i-help"/></svg>게임 방법
+                </button>
+                <button id="reset-button" class="btn-glass">
+                    <svg class="icon"><use href="#i-reset"/></svg>초기화
+                </button>
+                <button id="next-stage-button" class="btn-primary">
+                    <span id="next-label">다음 단계</span><svg class="icon"><use href="#i-next"/></svg>
+                </button>
+                <button id="stage-button" class="btn-glass">
+                    <svg class="icon"><use href="#i-grid"/></svg>단계 선택
+                </button>
+            </div>
+        </section>
+    </main>
+
+    <canvas id="confetti" hidden></canvas>
+
+    <!-- v2 소개 -->
+    <div id="whatsnew-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="whatsnew-title">
+        <div class="modal-content">
+            <div class="v2-hero">v2.01</div>
+            <h2 id="whatsnew-title">테트라스퀘어 v2.01</h2>
+            <p class="sub-title">새로워진 테트라스퀘어를 만나 보세요</p>
+            <ul class="feature-list">
+                <li><span class="ico">🧩</span><span><b>STAGE 1~50</b>, 퍼즐 3,000개와 무제한 자유 모드</span></li>
+                <li><span class="ico">⭐</span><span>최고 <b>별 3개</b>, 많은 별을 획득해요!</span></li>
+                <li><span class="ico">✋</span><span>휴대폰·태블릿에서도 <b>편하게</b> 할 수 있어요.</span></li>
+                <li><span class="ico">📖</span><span>단계 선택을 <b>좌우로</b> 넘기고, <b>전체 화면</b>으로 즐겨요.</span></li>
+            </ul>
+            <div class="modal-actions">
+                <button class="modal-btn" data-close>시작하기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 단계 선택 -->
+    <div id="stage-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="stage-title">
+        <div class="modal-content">
+            <button class="modal-x" data-close aria-label="닫기"><svg class="icon"><use href="#i-x"/></svg></button>
+            <h2 id="stage-title">단계 선택</h2>
+            <div id="tabs" role="tablist"></div>
+            <div id="stage-bar" hidden>
+                <button id="stage-back" aria-label="STAGE 목록으로"><svg class="icon"><use href="#i-left"/></svg>목록</button>
+                <div><b id="stage-name"></b><small id="stage-range"></small></div>
+                <span id="stage-stars"></span>
+            </div>
+            <div id="panel"></div>
+            <div id="pager">
+                <button class="page-arrow" id="page-prev" aria-label="이전 쪽"><svg class="icon"><use href="#i-left"/></svg></button>
+                <div id="page-dots"></div>
+                <button class="page-arrow" id="page-next" aria-label="다음 쪽"><svg class="icon"><use href="#i-right"/></svg></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 설정 -->
+    <div id="settings-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="modal-content">
+            <button class="modal-x" data-close aria-label="닫기"><svg class="icon"><use href="#i-x"/></svg></button>
+            <h2 id="settings-title">설정</h2>
+            <div class="setting-list">
+                <div class="setting-row col">
+                    <span class="setting-name">배경색</span>
+                    <div class="swatches" id="swatches" role="radiogroup" aria-label="배경색"></div>
+                </div>
+                <div class="setting-row">
+                    <span class="setting-name" id="count-pos-label">칸 수 표시</span>
+                    <div class="segment" id="count-pos" role="radiogroup" aria-labelledby="count-pos-label">
+                        <button role="radio" data-pos="left">왼쪽</button>
+                        <button role="radio" data-pos="right">오른쪽</button>
+                        <button role="radio" data-pos="off">끄기</button>
+                    </div>
+                </div>
+                <div class="sound-row">
+                <div class="setting-row col" id="sfx-row">
+                    <div class="setting-head">
+                        <span class="setting-name" id="sfx-label">효과음</span>
+                        <button class="switch" id="sfx-switch" role="switch" aria-checked="true" aria-labelledby="sfx-label"></button>
+                    </div>
+                    <div class="volume">
+                        <input type="range" id="sfx-volume" min="0" max="100" step="5" aria-label="효과음 볼륨">
+                        <span class="vol-val" id="sfx-volume-val"></span>
+                    </div>
+                </div>
+                <div class="setting-row col" id="bgm-row">
+                    <div class="setting-head">
+                        <span class="setting-name" id="bgm-label">배경음</span>
+                        <button class="switch" id="bgm-switch" role="switch" aria-checked="false" aria-labelledby="bgm-label"></button>
+                    </div>
+                    <div class="volume">
+                        <input type="range" id="bgm-volume" min="0" max="100" step="5" aria-label="배경음 볼륨">
+                        <span class="vol-val" id="bgm-volume-val"></span>
+                    </div>
+                </div>
+                </div>
+                <div class="setting-row">
+                    <div>
+                        <span class="setting-name">기록 초기화</span>
+                        <small class="setting-note">별·최고 기록을 모두 지워요</small>
+                    </div>
+                    <button class="reset-btn" id="reset-progress" aria-label="기록 초기화">초기화</button>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="modal-btn" data-close>확인</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 게임 방법 -->
+    <div id="howto-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="howto-title">
+        <div class="modal-content">
+            <button class="modal-x" data-close aria-label="닫기"><svg class="icon"><use href="#i-x"/></svg></button>
+            <h2 id="howto-title">게임 방법</h2>
+            <div class="howto-demo" aria-hidden="true">
+                <span style="background:#ff6b6b">4</span>
+                <span style="background:#ff6b6b"></span>
+                <span style="background:#4dabf7"></span>
+                <span style="background:#4dabf7">6</span>
+                <span style="background:#ff6b6b"></span>
+                <span style="background:#ff6b6b"></span>
+                <span style="background:#4dabf7"></span>
+                <span style="background:#4dabf7"></span>
+                <span style="background:#20c997"></span>
+                <span style="background:#20c997"></span>
+                <span style="background:#4dabf7"></span>
+                <span style="background:#4dabf7"></span>
+                <span style="background:#20c997"></span>
+                <span style="background:#20c997">4</span>
+                <span></span>
+                <span class="n">2</span>
+            </div>
+            <ul class="feature-list">
+                <li><span class="ico">👆</span><span><b>숫자가 있는 칸</b>부터 <b>직사각형</b>으로 드래그하세요.</span></li>
+                <li><span class="ico">🧽</span><span>색칠된 사각형의 <b>숫자를 클릭</b>하여 지울 수 있습니다.</span></li>
+                <li><span class="ico">🚫</span><span>블록은 <b>겹치면 안되고</b>, <b>숫자만큼</b> 칸을 채워야 해요.</span></li>
+                <li><span class="ico">🔄</span><span><b>초기화</b> 버튼을 눌러 다시 처음부터 할 수 있습니다.</span></li>
+            </ul>
+            <div class="modal-actions">
+                <button class="modal-btn" data-close>확인</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 클리어 -->
+    <div id="clear-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="clear-title">
+        <div class="modal-content">
+            <div id="clear-stars" aria-hidden="true"><span>★</span><span>★</span><span>★</span></div>
+            <h2 id="clear-title">스테이지 클리어!</h2>
+            <div class="record-card">
+                <div><small>이번 기록</small><strong id="clear-time"></strong></div>
+                <div><small>최고 기록</small><strong id="clear-best"></strong></div>
+            </div>
+            <div id="clear-badge" hidden></div>
+            <div id="clear-hint"></div>
+            <div id="clear-actions" class="modal-actions"></div>
+        </div>
+    </div>
+
+    <!-- 알림 / 확인 -->
+    <div id="message-modal" class="modal" role="alertdialog" aria-modal="true" aria-describedby="message-text">
+        <div class="modal-content">
+            <h2 id="message-title" hidden></h2>
+            <p id="message-text"></p>
+            <div id="message-actions" class="modal-actions"></div>
+        </div>
+    </div>
+
+<script>
+// <logic> ---------- 퍼즐 데이터와 생성기 (화면과 무관한 순수 로직) ----------
+
+// 정답이 하나뿐인 직접 만든 퍼즐 (v1에서 가져옴). [행, 열, 숫자]
+const FIXED_PUZZLES = {
+    tutorial5: {
+        size: 5,
+        puzzle: [[0, 0, 4], [0, 3, 6], [2, 0, 8], [2, 4, 3], [4, 1, 4]]
+    }
+};
+
+// STAGE 구성: STAGE 1~50, STAGE마다 퍼즐 60개. 한 STAGE 안에서는 작은 판부터 큰 판 순서다.
+// 앞쪽은 5×5~10×10만 나오다가, 뒤로 갈수록 한 칸씩 커져 마지막에는 8×8~14×14만 나온다.
+const STAGE_COUNT = 50;
+const PUZZLES_PER_STAGE = 60;
+const STAGE_BANDS = [   // [이 STAGE부터, 가장 작은 판, 가장 큰 판]
+    [1, 5, 10], [11, 5, 11], [16, 6, 11], [21, 6, 12], [26, 7, 12], [31, 7, 13], [36, 8, 13], [41, 8, 14]
+];
+
+function stageRange(stage) {
+    const band = STAGE_BANDS.filter(b => stage + 1 >= b[0]).pop();
+    return { min: band[1], max: band[2] };
+}
+
+// 퍼즐 60개의 판 크기. 같은 구간에서도 뒤 STAGE일수록 큰 판이 조금씩 많아진다.
+const stageSizesCache = [];
+function stageSizes(stage) {
+    if (stageSizesCache[stage]) return stageSizesCache[stage];
+    const { min, max } = stageRange(stage);
+    const tilt = stage / (STAGE_COUNT - 1) - 0.5;   // -0.5(작은 판 위주) ~ 0.5(큰 판 위주)
+    const n = max - min + 1;
+    const sizes = [];
+    let sum = 0;
+    for (let k = 0; k < n; k++) {
+        sum += 1 + tilt * (2 * k / (n - 1) - 1);
+        const until = Math.round(sum / n * PUZZLES_PER_STAGE);
+        while (sizes.length < until) sizes.push(min + k);
+    }
+    return (stageSizesCache[stage] = sizes);
+}
+
+function stageOptions(size) {
+    if (size <= 7) return { maxBlock: 8, prefer: [2, 6] };
+    if (size <= 10) return { maxBlock: 12, prefer: [3, 9] };
+    return { maxBlock: 16, prefer: [4, 12] };
+}
+
+const FREE_SIZES = [5, 6, 7, 8, 9, 10, 11, 12, 13];
+
+function freeOptions(size) {
+    if (size <= 6) return { maxBlock: 8, prefer: [2, 6] };
+    if (size <= 9) return { maxBlock: 12, prefer: [3, 9] };
+    return { maxBlock: 16, prefer: [4, 12] };
+}
+
+// 별 기준 시간(초): 판 넓이에 비례
+function starTargets(size) {
+    const three = Math.round(size * size * 1.2);
+    return { three, two: three * 2 };
+}
+
+function starsFor(size, ms) {
+    const t = starTargets(size);
+    if (ms <= t.three * 1000) return 3;
+    if (ms <= t.two * 1000) return 2;
+    return 1;
+}
+
+// 같은 번호는 언제나 같은 퍼즐이 나오도록 시드 고정 난수 사용
+function hashString(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+}
+
+function mulberry32(seed) {
+    return function () {
+        seed = (seed + 0x6D2B79F5) | 0;
+        let t = seed;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+// 블록 모양 가중치: 2x2, 2x3, 3x3 같은 덩어리를 선호하고 1칸 폭의 긴 막대는 줄임
+function shapeWeight(w, h, opt) {
+    const area = w * h;
+    const short = Math.min(w, h);
+    const long = Math.max(w, h);
+    let weight;
+    if (short === 1) weight = long === 2 ? 0.4 : long === 3 ? 0.9 : long === 4 ? 0.6 : 0.2;
+    else if (short === 2) weight = long <= 3 ? 2.6 : long <= 5 ? 1.6 : 0.8;
+    else if (short === 3) weight = long <= 4 ? 2.2 : 1;
+    else weight = 1;
+    if (area < opt.prefer[0] || area > opt.prefer[1]) weight *= 0.2;
+    return weight;
+}
+
+// 판을 직사각형들로 빈틈없이 나눈 뒤, 각 블록 안의 아무 칸에 넓이를 적는다.
+// 일자(한 줄) 블록도 섞이되 너무 많은 판은 버리고 다시 나눈다:
+// 전체의 35%까지(적어도 2개는 허용), 5칸 이상 긴 일자는 한 판에 1개(10×10부터 2개)까지.
+// (여러 번 해도 안 되면 조금씩 봐준다)
+// 위→아래, 왼→오 순서로 빈 칸을 만나면 그 칸을 왼쪽 위 모서리로 하는 블록을 놓는다.
+function generatePuzzle(size, rng, opt) {
+    for (let attempt = 0; attempt < 2000; attempt++) {
+        const grid = Array.from({ length: size }, () => new Array(size).fill(false));
+        const puzzle = [];
+        let lines = 0;
+        let longLines = 0;
+        let failed = false;
+
+        scan:
+        for (let r = 0; r < size; r++) {
+            for (let c = 0; c < size; c++) {
+                if (grid[r][c]) continue;
+
+                // 아래 행으로 내려갈수록 놓을 수 있는 폭은 위 행들 중 가장 좁은 폭으로 줄어든다
+                const shapes = [];
+                let total = 0;
+                let limit = size - c;
+                for (let h = 1; r + h <= size && h <= opt.maxBlock; h++) {
+                    let run = 0;
+                    while (run < limit && !grid[r + h - 1][c + run]) run++;
+                    limit = run;
+                    if (limit === 0) break;
+                    for (let w = 1; w <= limit; w++) {
+                        const area = w * h;
+                        if (area < 2 || area > opt.maxBlock) continue;
+                        const weight = shapeWeight(w, h, opt);
+                        shapes.push({ w, h, weight });
+                        total += weight;
+                    }
+                }
+
+                if (shapes.length === 0) { failed = true; break scan; }
+
+                let pick = rng() * total;
+                let chosen = shapes[shapes.length - 1];
+                for (const s of shapes) {
+                    pick -= s.weight;
+                    if (pick <= 0) { chosen = s; break; }
+                }
+
+                for (let i = r; i < r + chosen.h; i++) {
+                    for (let j = c; j < c + chosen.w; j++) grid[i][j] = true;
+                }
+                const nr = r + Math.floor(rng() * chosen.h);
+                const nc = c + Math.floor(rng() * chosen.w);
+                puzzle.push([nr, nc, chosen.w * chosen.h]);
+                if (Math.min(chosen.w, chosen.h) === 1) {
+                    lines++;
+                    if (Math.max(chosen.w, chosen.h) >= 5) longLines++;
+                }
+            }
+        }
+
+        const slack = Math.floor(attempt / 300);
+        if (!failed && lines <= Math.max(2, Math.floor(puzzle.length * 0.35)) + slack && longLines <= (size <= 9 ? 1 : 2) + slack) {
+            puzzle.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+            return { size, puzzle };
+        }
+    }
+    throw new Error('퍼즐을 만들지 못했습니다: ' + size);
+}
+
+const puzzleCache = new Map();
+
+// STAGE·번호로 퍼즐을 정한다. 같은 번호면 언제나 같은 퍼즐이다.
+function getStagePuzzle(stage, index) {
+    const key = stage + ':' + index;
+    if (!puzzleCache.has(key)) {
+        const size = stageSizes(stage)[index];
+        const rng = mulberry32(hashString('tetrasquare-v2.01:' + key));
+        puzzleCache.set(key, stage === 0 && index === 0
+            ? FIXED_PUZZLES.tutorial5   // 맨 처음은 튜토리얼
+            : generatePuzzle(size, rng, stageOptions(size)));
+    }
+    return puzzleCache.get(key);
+}
+
+function randomPuzzle(size) {
+    const rng = mulberry32((Math.random() * 4294967296) >>> 0);
+    return generatePuzzle(size, rng, freeOptions(size));
+}
+
+// </logic> ----------------------------------------------------------------
+
+// 블록 색: 흰 숫자가 잘 보이는 선명한 색. 이웃 블록과 겹치지 않게 고른다.
+const BLOCK_COLORS = [
+    '#ff6b6b', '#4dabf7', '#fab005', '#20c997', '#845ef7', '#ff922b', '#22b8cf',
+    '#f06595', '#51cf66', '#5c7cfa', '#cc5de8', '#fd7e14', '#3bc9db', '#94d82d'
+];
+
+// 단계 구성이 v2와 달라서 따로 저장한다 (같은 곳에 저장하면 v2를 열 때 서로 기록을 지운다)
+const STORE_KEY = 'tetrasquare-v2.01';
+const V2_STORE_KEY = 'tetrasquare-v2';
+
+// ---------- 저장 (이 브라우저에만 저장, 실패해도 게임은 동작) ----------
+function emptyProgress() {
+    // stages: { STAGE 번호: { 퍼즐 번호: { stars, best } } } (번호는 0부터)
+    return { tab: 'stage', last: { stage: 0, index: 0 }, stages: {}, free: {}, seenV2: false };
+}
+
+const isObject = v => !!v && typeof v === 'object' && !Array.isArray(v);
+
+function loadProgress() {
+    const base = emptyProgress();
+    try {
+        const saved = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
+        if (isObject(saved)) {
+            if (saved.tab === 'free') base.tab = 'free';
+            ['last', 'stages', 'free'].forEach(k => { if (isObject(saved[k])) base[k] = saved[k]; });
+            base.seenV2 = !!saved.seenV2;
+        } else {
+            // 처음 열 때: v2의 자유 모드 최고 기록만 이어받는다 (단계 퍼즐은 서로 달라 옮길 수 없다)
+            const v2 = JSON.parse(localStorage.getItem(V2_STORE_KEY) || 'null');
+            if (isObject(v2) && isObject(v2.free)) base.free = v2.free;
+        }
+    } catch (e) { /* 저장소를 쓸 수 없는 환경 */ }
+    return base;
+}
+
+function saveProgress() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(progress)); } catch (e) { /* 무시 */ }
+}
+
+let progress = loadProgress();
+
+function stageRecord(stage, index) {
+    return (progress.stages[stage] || {})[index] || null;
+}
+
+// 앞 STAGE의 퍼즐을 모두 깨야 다음 STAGE가 열린다
+function isStageOpen(stage) {
+    return stage === 0 || stageTotals(stage - 1).cleared >= PUZZLES_PER_STAGE;
+}
+
+// STAGE 안의 퍼즐은 앞 퍼즐을 깨야 열린다
+function isUnlocked(stage, index) {
+    return isStageOpen(stage) && (index === 0 || !!stageRecord(stage, index - 1));
+}
+
+// STAGE에서 깬 퍼즐 수와 모은 별
+function stageTotals(stage) {
+    const recs = Object.values(progress.stages[stage] || {});
+    return { cleared: recs.length, stars: recs.reduce((sum, r) => sum + r.stars, 0) };
+}
+
+// ---------- 공통 ----------
+const $ = sel => document.querySelector(sel);
+
+function formatTime(ms) {
+    const total = Math.floor(ms / 1000);
+    const m = Math.floor(total / 60);
+    const s = total % 60;
+    const cs = Math.floor((ms % 1000) / 10);
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') + '.' + String(cs).padStart(2, '0');
+}
+
+function formatSeconds(sec) {
+    return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+}
+
+function starText(n) {
+    return '<span class="on">' + '★'.repeat(n) + '</span>' + '★'.repeat(3 - n);
+}
+
+const ICON = name => '<svg class="icon"><use href="#i-' + name + '"/></svg>';
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+document.querySelectorAll('.modal').forEach(modal => {
+    modal.addEventListener('click', e => {
+        if (e.target.closest('[data-close]') || (e.target === modal && modal.id !== 'clear-modal')) {
+            modal.classList.remove('open');
+        }
+    });
+});
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') ['stage-modal', 'howto-modal', 'message-modal', 'whatsnew-modal', 'settings-modal'].forEach(closeModal);
+});
+
+// alert 대신 쓰는 알림창. buttons: [{ label, cls, onClick, focus }], title: 경고 제목 (없으면 숨김)
+function showMessage(text, buttons, title) {
+    $('#message-title').textContent = title || '';
+    $('#message-title').hidden = !title;
+    $('#message-text').textContent = text;
+    const actions = $('#message-actions');
+    actions.innerHTML = '';
+    (buttons || [{ label: '확인' }]).forEach(b => {
+        const btn = document.createElement('button');
+        btn.className = 'modal-btn' + (b.cls ? ' ' + b.cls : '');
+        btn.textContent = b.label;
+        btn.addEventListener('click', () => {
+            closeModal('message-modal');
+            if (b.onClick) b.onClick();
+        });
+        if (b.focus) btn.dataset.focus = '';
+        actions.appendChild(btn);
+    });
+    openModal('message-modal');
+    // 위험한 확인창은 엔터를 잘못 눌러도 지워지지 않게 취소 쪽에 초점을 둔다
+    (actions.querySelector('[data-focus]') || actions.querySelector('button')).focus();
+}
+
+// 짧은 진동 (지원하는 휴대폰에서만)
+function buzz(pattern) {
+    try { if (navigator.vibrate) navigator.vibrate(pattern); } catch (e) { /* 무시 */ }
+}
+
+// ---------- 게임 상태 ----------
+const board = $('#board');
+const nextButton = $('#next-stage-button');
+
+let game = null;   // 현재 판
+let cells = [];    // 칸 DOM (행 우선)
+let drag = null;   // 칠하는 중인 블록
+let pendingErase = -1;
+
+function startStage(stage, index) {
+    loadGame(getStagePuzzle(stage, index), { mode: 'stage', stage, index });
+}
+
+function startFree(size) {
+    loadGame(randomPuzzle(size), { mode: 'free' });
+}
+
+function loadGame(puzzle, meta) {
+    const n = puzzle.size;
+    const numbers = new Map();
+    puzzle.puzzle.forEach(([r, c, v]) => numbers.set(r * n + c, v));
+
+    game = {
+        ...meta,
+        puzzle,
+        size: n,
+        numbers,
+        owner: new Array(n * n).fill(0),  // 칸마다 블록 id (0 = 비어 있음)
+        blocks: new Map(),                // id -> { cells, color }
+        nextId: 1,
+        colorIndex: 0,
+        solved: false
+    };
+    drag = null;
+    updateCount();
+    pendingErase = -1;
+
+    if (meta.mode === 'stage') {
+        progress.tab = 'stage';
+        progress.last = { stage: meta.stage, index: meta.index };
+        saveProgress();
+    }
+
+    ['stage-modal', 'clear-modal', 'message-modal'].forEach(closeModal);
+    buildBoard();
+    resetTimer();
+    renderHeader();
+}
+
+function renderHeader() {
+    if (game.mode === 'stage') {
+        $('#next-label').textContent = '다음 단계';
+    } else {
+        $('#next-label').textContent = '새 퍼즐';
+    }
+    nextButton.classList.toggle('ready', game.solved);
+    board.classList.toggle('locked', game.solved);
+}
+
+// ---------- 판 그리기 ----------
+function buildBoard() {
+    const n = game.size;
+    board.innerHTML = '';
+    board.style.gridTemplateColumns = 'repeat(' + n + ', 1fr)';
+    board.style.gridTemplateRows = 'repeat(' + n + ', 1fr)';
+    board.style.gap = (n <= 7 ? 4 : n <= 10 ? 3 : 2) + 'px';
+    cells = [];
+    for (let i = 0; i < n * n; i++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        // 칸 자리를 직접 지정한다
+        cell.style.gridArea = (Math.floor(i / n) + 1) + ' / ' + (i % n + 1);
+        const v = game.numbers.get(i);
+        if (v) {
+            cell.textContent = v;
+            cell.classList.add('number-cell');
+        }
+        cells.push(cell);
+        board.appendChild(cell);
+    }
+    fitBoard();
+}
+
+// 칸 크기에 맞춰 글자 크기와 모서리 둥글기를 정한다
+function fitBoard() {
+    if (!game) return;
+    const cellPx = board.clientWidth / game.size;
+    const ratio = cellPx < 36 ? 0.52 : 0.42;
+    board.style.fontSize = Math.max(11, Math.floor(cellPx * ratio)) + 'px';
+    board.style.setProperty('--r', Math.max(3, Math.round(cellPx * 0.16)) + 'px');
+}
+
+if ('ResizeObserver' in window) new ResizeObserver(fitBoard).observe(board);
+else window.addEventListener('resize', fitBoard);
+
+function setPreview(i, color) {
+    const cell = cells[i];
+    if (color) {
+        cell.classList.add('preview');
+        cell.style.setProperty('--c', color);
+    } else {
+        cell.classList.remove('preview');
+        cell.style.removeProperty('--c');
+    }
+}
+
+function filledCount() {
+    return game.owner.reduce((sum, id) => sum + (id ? 1 : 0), 0);
+}
+
+// ---------- 블록 ----------
+function boundsOf(list) {
+    const n = game.size;
+    const rows = list.map(i => Math.floor(i / n));
+    const cols = list.map(i => i % n);
+    return {
+        r1: Math.min(...rows), r2: Math.max(...rows),
+        c1: Math.min(...cols), c2: Math.max(...cols)
+    };
+}
+
+function isRectangle(list) {
+    const b = boundsOf(list);
+    return list.length === (b.r2 - b.r1 + 1) * (b.c2 - b.c1 + 1);  // 칸이 겹치지 않으므로 개수만 맞으면 꽉 찬 직사각형
+}
+
+// 맞닿은 블록과 다른 색을 고른다
+function pickColor(list) {
+    const n = game.size;
+    const near = new Set();
+    list.forEach(i => {
+        const r = Math.floor(i / n);
+        const c = i % n;
+        [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]].forEach(([rr, cc]) => {
+            if (rr < 0 || cc < 0 || rr >= n || cc >= n) return;
+            const id = game.owner[rr * n + cc];
+            if (id) near.add(game.blocks.get(id).color);
+        });
+    });
+    for (let k = 0; k < BLOCK_COLORS.length; k++) {
+        const color = BLOCK_COLORS[(game.colorIndex + k) % BLOCK_COLORS.length];
+        if (!near.has(color)) return color;
+    }
+    return BLOCK_COLORS[game.colorIndex % BLOCK_COLORS.length];
+}
+
+function confirmBlock(list) {
+    const id = game.nextId++;
+    const color = pickColor(list);
+    game.blocks.set(id, { cells: list.slice(), color });
+    list.forEach(i => {
+        game.owner[i] = id;
+        setPreview(i, null);
+        cells[i].classList.add('owned');
+        cells[i].style.setProperty('--c', color);
+    });
+    game.colorIndex++;
+    game.solved = false;
+    // 칠할 때 이미 모양·크기를 확인했으므로 판이 다 차면 정답이다
+    if (filledCount() === game.size * game.size) onSolved();
+    else { buzz(15); sfx('place'); }
+}
+
+function removeBlock(id) {
+    const block = game.blocks.get(id);
+    if (!block) return;
+    sfx('erase');
+    game.blocks.delete(id);
+    block.cells.forEach(i => {
+        game.owner[i] = 0;
+        cells[i].classList.remove('owned', 'win');
+        cells[i].style.removeProperty('--c');
+        cells[i].style.animationDelay = '';
+    });
+    game.solved = false;
+    nextButton.classList.remove('ready');
+}
+
+// ---------- 드래그: 숫자 칸에서 시작해 지나가는 칸을 하나씩 칠한다 ----------
+function cellIndexAt(x, y) {
+    const rect = board.getBoundingClientRect();
+    const fx = (x - rect.left) / rect.width;
+    const fy = (y - rect.top) / rect.height;
+    if (fx < 0 || fy < 0 || fx >= 1 || fy >= 1) return -1;
+    const n = game.size;
+    return Math.floor(fy * n) * n + Math.floor(fx * n);
+}
+
+// 터치는 손가락이 칸 경계·모서리에 걸쳐 흔들리기 쉬우므로
+// 새 칸 안쪽으로 조금(칸의 15%) 들어왔을 때만 그 칸으로 인정한다
+const TOUCH_EDGE = 0.15;
+
+function wellInsideCell(x, y) {
+    const rect = board.getBoundingClientRect();
+    const cellPx = rect.width / game.size;
+    const lx = ((x - rect.left) / cellPx) % 1;
+    const ly = ((y - rect.top) / cellPx) % 1;
+    return lx > TOUCH_EDGE && lx < 1 - TOUCH_EDGE && ly > TOUCH_EDGE && ly < 1 - TOUCH_EDGE;
+}
+
+function isNeighborOfSelection(i) {
+    const n = game.size;
+    const r = Math.floor(i / n);
+    const c = i % n;
+    return drag.cells.some(j => {
+        const r2 = Math.floor(j / n);
+        const c2 = j % n;
+        return Math.abs(r - r2) + Math.abs(c - c2) === 1;
+    });
+}
+
+// 칠하는 중인 칸 수를 시간 오른쪽에 "칠한 칸 / 숫자"로 보여준다 (손가락에 가려도 알 수 있게)
+function updateCount() {
+    const box = $('#hud-count');
+    if (!drag) {
+        box.classList.remove('show');
+        return;
+    }
+    const goal = game.numbers.get(drag.start);
+    $('#count-now').textContent = drag.cells.length;
+    $('#count-goal').textContent = goal;
+    box.style.setProperty('--c', drag.color);
+    box.classList.add('show');
+}
+
+function cancelDrag() {
+    drag.cells.forEach(i => setPreview(i, null));
+    drag = null;
+    updateCount();
+}
+
+// 칸 하나에 들어갔을 때. 다른 블록·다른 숫자·떨어진 칸이거나,
+// 이미 숫자만큼 칠했는데 더 칠하려 하면 칠하던 것을 지운다.
+function visit(i) {
+    if (drag.set.has(i)) { drag.last = i; return true; }
+    const full = drag.cells.length >= game.numbers.get(drag.start);
+    if (full || game.owner[i] || game.numbers.has(i) || !isNeighborOfSelection(i)) {
+        cancelDrag();
+        buzz([10, 40, 10]);
+        sfx('fail');
+        return false;
+    }
+    drag.set.add(i);
+    drag.cells.push(i);
+    setPreview(i, drag.color);
+    sfx('tick', drag.cells.length);
+    drag.last = i;
+    updateCount();
+    return true;
+}
+
+// 마지막으로 칠한 칸에서 상하좌우 직선으로 칠한다. 직선으로 빨리 움직여 건너뛴 칸은 차례로 칠한다.
+// 이미 칠한 칸으로는 어느 방향으로든 되돌아갈 수 있고, 칠한 칸 어디에든 맞닿은 칸이면
+// 마지막 칸과 이어지지 않아도 칠한다 (테두리를 먼저 두르고 안쪽을 채울 때).
+// 그 밖의 대각선 칸은 칠하지 않고 무시한다.
+function walkTo(target) {
+    if (drag.set.has(target)) { drag.last = target; return; }
+    const n = game.size;
+    let r = Math.floor(drag.last / n);
+    let c = drag.last % n;
+    const tr = Math.floor(target / n);
+    const tc = target % n;
+    if (r !== tr && c !== tc && isNeighborOfSelection(target)) {
+        // 손가락이 모서리를 스치며 생긴 대각선 이동일 수 있으니, 칠할 수 없는 칸이면 지우지 않고 무시한다
+        const full = drag.cells.length >= game.numbers.get(drag.start);
+        if (!full && !game.owner[target] && !game.numbers.has(target)) visit(target);
+        return;
+    }
+    if (r !== tr && c !== tc) return;
+    const dr = Math.sign(tr - r);
+    const dc = Math.sign(tc - c);
+    while (drag && (r !== tr || c !== tc)) {
+        r += dr;
+        c += dc;
+        if (!visit(r * n + c)) return;
+    }
+}
+
+function finishDrag() {
+    const d = drag;
+    drag = null;
+    updateCount();
+    const target = game.numbers.get(d.start);
+    if (d.cells.length === target && isRectangle(d.cells)) {
+        confirmBlock(d.cells);
+    } else {
+        d.cells.forEach(i => setPreview(i, null));
+        if (d.cells.length > 1) sfx('fail');
+    }
+}
+
+board.addEventListener('pointerdown', e => {
+    // 다 푼 판은 잠근다 (새로 하려면 초기화·다시 하기)
+    if (!game || drag || game.solved) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const i = cellIndexAt(e.clientX, e.clientY);
+    if (i < 0) return;
+    e.preventDefault();
+    try { board.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+
+    // 칠해진 블록의 숫자 칸은 누르면 지운다
+    if (game.owner[i]) {
+        pendingErase = game.numbers.has(i) ? i : -1;
+        return;
+    }
+    if (!game.numbers.has(i)) return;
+
+    startTimer();
+    if (game.numbers.get(i) === 1) {
+        confirmBlock([i]);
+        return;
+    }
+    const color = pickColor([i]);
+    drag = {
+        pointer: e.pointerId, pointerType: e.pointerType, x: e.clientX, y: e.clientY,
+        start: i, last: i, cells: [i], set: new Set([i]), color
+    };
+    setPreview(i, color);
+    sfx('tick', 1);
+    updateCount();
+});
+
+board.addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.pointer) return;
+    const i = cellIndexAt(e.clientX, e.clientY);
+    if (i < 0) { finishDrag(); return; }  // 판 밖으로 나가면 거기서 끝
+    drag.x = e.clientX;
+    drag.y = e.clientY;
+    if (i !== drag.last && (drag.pointerType === 'mouse' || wellInsideCell(e.clientX, e.clientY))) {
+        walkTo(i);
+    }
+});
+
+board.addEventListener('pointerup', e => {
+    if (pendingErase >= 0) {
+        if (cellIndexAt(e.clientX, e.clientY) === pendingErase) removeBlock(game.owner[pendingErase]);
+        pendingErase = -1;
+    }
+    if (drag && e.pointerId === drag.pointer) finishDrag();
+});
+
+board.addEventListener('pointercancel', () => {
+    pendingErase = -1;
+    if (drag) cancelDrag();
+});
+board.addEventListener('lostpointercapture', e => {
+    if (drag && e.pointerId === drag.pointer) finishDrag();
+});
+board.addEventListener('contextmenu', e => e.preventDefault());
+
+// ---------- 타이머 (바뀐 자리만 가끔 다시 그려 배터리 절약) ----------
+const TIMER_REDRAW_MS = 33;
+let timerRunning = false;
+let timerFrame = 0;
+let timerStart = 0;
+let elapsed = 0;
+let pausedByHide = false;
+
+function startTimer() {
+    if (timerRunning || game.solved) return;
+    timerRunning = true;
+    timerStart = performance.now() - elapsed;
+    $('#hud-timer').classList.add('running');
+    // 매 프레임(초당 60~120번) 대신 초당 약 30번만 고쳐 그린다 (휴대폰 발열·배터리).
+    // 1/100초 자리가 0·5처럼 일정하게 반복되지 않도록 간격을 33ms로 둔다.
+    // 기록은 performance.now()로 재므로 정확도는 그대로다.
+    tick();
+    timerFrame = setInterval(tick, TIMER_REDRAW_MS);
+}
+
+// 상단 시간: 분:초는 크게, 소수점 아래 두 자리는 작게
+const timerMainEl = $('#timer-main');
+const timerFracEl = $('#timer-frac');
+function renderTimer(ms) {
+    const text = formatTime(ms);        // "00:00.00"
+    const dot = text.indexOf('.');
+    const main = text.slice(0, dot);
+    if (timerMainEl.textContent !== main) timerMainEl.textContent = main;
+    timerFracEl.textContent = text.slice(dot);
+}
+
+function tick() {
+    elapsed = performance.now() - timerStart;
+    renderTimer(elapsed);
+}
+
+function stopTimer() {
+    if (!timerRunning) return;
+    tick();
+    clearInterval(timerFrame);
+    timerRunning = false;
+    $('#hud-timer').classList.remove('running');
+}
+
+function resetTimer() {
+    clearInterval(timerFrame);
+    timerRunning = false;
+    pausedByHide = false;
+    elapsed = 0;
+    lastResult = null;
+    $('#hud-timer').classList.remove('running');
+    renderTimer(0);
+}
+
+// 다른 앱으로 가거나 화면이 꺼지면 시간도 멈춘다
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden && timerRunning) {
+        stopTimer();
+        pausedByHide = true;
+    } else if (!document.hidden && pausedByHide) {
+        pausedByHide = false;
+        startTimer();
+    }
+});
+
+// ---------- 버튼 ----------
+$('#how-to-play-button').addEventListener('click', () => openModal('howto-modal'));
+$('#version-badge').addEventListener('click', () => openModal('whatsnew-modal'));
+
+$('#reset-button').addEventListener('click', () => {
+    if (!game) return;
+    if (drag) cancelDrag();
+    game.owner.fill(0);
+    game.blocks.clear();
+    game.colorIndex = 0;
+    game.solved = false;
+    cells.forEach((cell, i) => {
+        setPreview(i, null);
+        cell.classList.remove('owned', 'win');
+        cell.style.animationDelay = '';
+    });
+    resetTimer();
+    renderHeader();
+});
+
+nextButton.addEventListener('click', () => {
+    if (!game) return;
+    if (game.mode === 'free') {
+        if (!game.solved && filledCount() > 0) {
+            showMessage('지금 퍼즐을 그만두고 새 퍼즐을 시작할까요?', [
+                { label: '새 퍼즐', onClick: () => startFree(game.size) },
+                { label: '취소', cls: 'sub' }
+            ]);
+        } else {
+            startFree(game.size);
+        }
+        return;
+    }
+    if (!game.solved) {
+        showMessage('모든 칸을 채우면 다음 단계로 갈 수 있어요!');
+        return;
+    }
+    goNext();
+});
+
+function goNext() {
+    const { stage, index } = game;
+    if (index + 1 < PUZZLES_PER_STAGE) startStage(stage, index + 1);
+    else if (stage + 1 < STAGE_COUNT) startStage(stage + 1, 0);
+    else showMessage('모든 STAGE를 완성했어요! 자유 모드에서 계속 도전해 보세요.');
+}
+
+// ---------- 정답 ----------
+let lastResult = null;
+
+function onSolved() {
+    stopTimer();
+    game.solved = true;
+    buzz([30, 60, 30, 60, 60]);
+    sfx('clear');
+    const ms = Math.round(elapsed);
+    const n = game.size;
+
+    game.blocks.forEach(b => {
+        const r = boundsOf(b.cells);
+        b.cells.forEach(i => {
+            const cell = cells[i];
+            cell.style.animationDelay = ((r.r1 + r.c1) * 35) + 'ms';
+            cell.classList.remove('win');
+            void cell.offsetWidth;
+            cell.classList.add('win');
+        });
+    });
+
+    let stars = 0;
+    let isNewBest;
+    let prevBest;
+
+    if (game.mode === 'stage') {
+        const rec = stageRecord(game.stage, game.index);
+        stars = starsFor(n, ms);
+        prevBest = rec ? rec.best : null;
+        isNewBest = !rec || ms < rec.best;
+        if (!progress.stages[game.stage]) progress.stages[game.stage] = {};
+        progress.stages[game.stage][game.index] = {
+            stars: Math.max(stars, rec ? rec.stars : 0),
+            best: isNewBest ? ms : rec.best
+        };
+    } else {
+        prevBest = progress.free[n] || null;
+        isNewBest = !prevBest || ms < prevBest;
+        if (isNewBest) progress.free[n] = ms;
+    }
+    saveProgress();
+
+    lastResult = { ms, stars, isNewBest, prevBest };
+    renderHeader();
+    setTimeout(() => { confetti(); showClear(); }, 450 + n * 35);
+}
+
+function showClear() {
+    if (!game || !game.solved || !lastResult) return;
+    const { ms, stars, isNewBest, prevBest } = lastResult;
+    const starsEl = $('#clear-stars');
+    const badge = $('#clear-badge');
+    const actions = $('#clear-actions');
+
+    $('#clear-title').textContent = game.mode === 'stage'
+        ? 'STAGE ' + (game.stage + 1) + '-' + (game.index + 1) + ' 클리어!'
+        : '퍼즐 클리어!';
+    starsEl.hidden = game.mode !== 'stage';
+    [...starsEl.children].forEach((s, i) => s.classList.toggle('on', i < stars));
+    $('#clear-time').textContent = formatTime(ms);
+    $('#clear-best').textContent = formatTime(isNewBest ? ms : prevBest);
+
+    badge.hidden = !isNewBest;
+    badge.textContent = prevBest ? '🎉 새 최고 기록! (이전 ' + formatTime(prevBest) + ')' : '🎉 첫 클리어!';
+
+    $('#clear-hint').textContent = game.mode === 'stage' && stars < 3
+        ? formatSeconds(starTargets(game.size).three) + ' 안에 풀면 ★★★'
+        : '';
+
+    actions.innerHTML = '';
+    const add = (html, cls, fn) => {
+        const b = document.createElement('button');
+        b.className = 'modal-btn' + (cls ? ' ' + cls : '');
+        b.innerHTML = html;
+        b.addEventListener('click', fn);
+        actions.appendChild(b);
+    };
+
+    if (game.mode === 'stage') {
+        const { stage, index } = game;
+        if (index + 1 < PUZZLES_PER_STAGE) {
+            add('다음 단계 ' + ICON('next'), '', goNext);
+        } else if (stage + 1 < STAGE_COUNT) {
+            $('#clear-title').textContent = 'STAGE ' + (stage + 1) + ' 완료!';
+            add('STAGE ' + (stage + 2) + ' 도전하기 ' + ICON('next'), '', goNext);
+        } else {
+            $('#clear-title').textContent = '모든 STAGE 완료!';
+        }
+        add('다시 하기', 'sub', () => startStage(stage, index));
+    } else {
+        add('새 퍼즐 ' + ICON('next'), '', () => startFree(game.size));
+    }
+    add('닫기', 'sub', () => closeModal('clear-modal'));
+
+    openModal('clear-modal');
+    actions.querySelector('.modal-btn').focus();
+}
+
+// ---------- 축하 색종이 ----------
+function confetti() {
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const canvas = $('#confetti');
+    const ctx = canvas.getContext('2d');
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const W = window.innerWidth;
+    const H = window.innerHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    canvas.hidden = false;
+
+    const colors = BLOCK_COLORS.concat(['#ffd43b', '#ffffff']);
+    const parts = Array.from({ length: Math.min(160, Math.round(W / 4)) }, () => ({
+        x: W / 2 + (Math.random() - 0.5) * W * 0.3,
+        y: H * 0.35,
+        vx: (Math.random() - 0.5) * 14,
+        vy: -Math.random() * 14 - 4,
+        s: 6 + Math.random() * 6,
+        rot: Math.random() * Math.PI,
+        vr: (Math.random() - 0.5) * 0.3,
+        color: colors[Math.floor(Math.random() * colors.length)]
+    }));
+    const start = performance.now();
+    (function frame(now) {
+        const t = now - start;
+        ctx.clearRect(0, 0, W, H);
+        parts.forEach(p => {
+            p.vy += 0.35;
+            p.vx *= 0.99;
+            p.x += p.vx;
+            p.y += p.vy;
+            p.rot += p.vr;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, 1 - t / 2600);
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rot);
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * 0.66);
+            ctx.restore();
+        });
+        if (t < 2600) requestAnimationFrame(frame);
+        else canvas.hidden = true;
+    })(start);
+}
+
+// ---------- 단계 선택 ----------
+let viewStage = -1;   // 선택 창에서 펼친 STAGE (-1이면 STAGE 목록)
+
+$('#stage-button').addEventListener('click', () => {
+    // 언제나 STAGE 목록부터 보여 준다
+    progress.tab = 'stage';
+    viewStage = -1;
+    renderStageModal();
+    openModal('stage-modal');
+});
+$('#stage-back').addEventListener('click', () => {
+    const from = viewStage;
+    viewStage = -1;
+    renderStageModal(from);
+});
+
+// focusStage: STAGE 목록에서 펴 둘 STAGE (없으면 지금 하는 STAGE)
+function renderStageModal(focusStage) {
+    const playing = game && game.mode === 'stage' ? game : null;
+    const inStage = progress.tab === 'stage' && viewStage >= 0;
+    const panel = $('#panel');
+    panel.innerHTML = '';
+    $('#tabs').hidden = inStage;
+    $('#stage-bar').hidden = !inStage;
+    $('#pager').classList.toggle('off', progress.tab === 'free');
+
+    if (inStage) {
+        const { min, max } = stageRange(viewStage);
+        const totals = stageTotals(viewStage);
+        $('#stage-name').textContent = 'STAGE ' + (viewStage + 1);
+        $('#stage-range').textContent = min + '×' + min + ' ~ ' + max + '×' + max;
+        $('#stage-stars').textContent = '★ ' + totals.stars + '/' + PUZZLES_PER_STAGE * 3;
+        const here = playing && playing.stage === viewStage;
+        // 하던 퍼즐이 없는 STAGE는 다음에 풀 퍼즐이 있는 쪽을 편다
+        let focus = here ? playing.index : 0;
+        if (!here) while (focus < PUZZLES_PER_STAGE - 1 && stageRecord(viewStage, focus)) focus++;
+        showPages(PUZZLES_PER_STAGE, i => puzzleButton(viewStage, i, here && playing.index === i), focus, '번');
+        return;
+    }
+
+    renderTabs();
+    if (progress.tab === 'free') {
+        panel.appendChild(buildFreeGrid());
+        requestAnimationFrame(fitPanel);
+        return;
+    }
+    const current = playing ? playing.stage : progress.last.stage;
+    showPages(STAGE_COUNT, i => stageButton(i, i === current), focusStage === undefined ? current : focusStage, ' STAGE');
+}
+
+function renderTabs() {
+    const tabs = $('#tabs');
+    tabs.innerHTML = '';
+    let stars = 0;
+    for (let i = 0; i < STAGE_COUNT; i++) stars += stageTotals(i).stars;
+    [
+        { key: 'stage', label: 'STAGE', sub: '★ ' + stars.toLocaleString() },
+        { key: 'free', label: '자유', sub: '랜덤 퍼즐' }
+    ].forEach(t => {
+        const btn = document.createElement('button');
+        btn.className = 'tab';
+        btn.setAttribute('role', 'tab');
+        btn.setAttribute('aria-selected', String(progress.tab === t.key));
+        btn.innerHTML = t.label + '<small>' + t.sub + '</small>';
+        btn.addEventListener('click', () => {
+            progress.tab = t.key;
+            saveProgress();
+            renderStageModal();
+        });
+        tabs.appendChild(btn);
+    });
+}
+
+// STAGE 목록의 버튼
+function stageButton(stage, isCurrent) {
+    const { min, max } = stageRange(stage);
+    const { cleared } = stageTotals(stage);
+    const open = isStageOpen(stage);
+    const btn = document.createElement('button');
+    btn.className = 'stage-btn' + (!open ? '' : isCurrent ? ' current' : cleared === PUZZLES_PER_STAGE ? ' cleared' : '');
+    btn.disabled = !open;
+    btn.setAttribute('aria-label', 'STAGE ' + (stage + 1) + ', ' + min + '×' + min + '부터 ' + max + '×' + max + '까지, ' +
+        (open ? PUZZLES_PER_STAGE + '개 중 ' + cleared + '개 완료' : '잠김, STAGE ' + stage + '을 모두 깨면 열려요'));
+    btn.innerHTML = '<span class="sz">STAGE</span><span class="no">' + (stage + 1) + '</span>' +
+        (open ? '<span class="sz">' + cleared + '/' + PUZZLES_PER_STAGE + '</span>' : ICON('lock'));
+    btn.addEventListener('click', () => {
+        viewStage = stage;
+        renderStageModal();
+    });
+    return btn;
+}
+
+// STAGE 안의 퍼즐 버튼
+function puzzleButton(stage, i, isCurrent) {
+    const n = stageSizes(stage)[i];
+    const rec = stageRecord(stage, i);
+    const unlocked = isUnlocked(stage, i);
+    const btn = document.createElement('button');
+    btn.className = 'stage-btn' + (isCurrent ? ' current' : rec ? ' cleared' : '');
+    btn.disabled = !unlocked;
+    btn.setAttribute('aria-label', 'STAGE ' + (stage + 1) + '의 ' + (i + 1) + '번, ' + n + '×' + n +
+        (!unlocked ? ', 잠김' : rec ? ', 별 ' + rec.stars + '개' : ''));
+    btn.innerHTML = unlocked
+        ? '<span class="no">' + (i + 1) + '</span><span class="sz">' + n + '×' + n + '</span>' +
+          '<span class="st">' + starText(rec ? rec.stars : 0) + '</span>'
+        : ICON('lock') + '<span class="sz">' + n + '×' + n + '</span>';
+    btn.addEventListener('click', () => startStage(stage, i));
+    return btn;
+}
+
+// 버튼 count개를 15개씩 쪽으로 나눠 그리고, focus번째가 있는 쪽을 편다
+function showPages(count, makeButton, focus, unit) {
+    const pages = document.createElement('div');
+    pages.className = 'stage-pages';
+    const dots = $('#page-dots');
+    dots.innerHTML = '';
+    let grid = null;
+    for (let i = 0; i < count; i++) {
+        if (i % PAGE_SIZE === 0) {
+            const p = i / PAGE_SIZE;
+            grid = document.createElement('div');
+            grid.className = 'stage-grid';
+            pages.appendChild(grid);
+            const dot = document.createElement('button');
+            dot.setAttribute('aria-label', (i + 1) + '~' + Math.min(i + PAGE_SIZE, count) + unit);
+            dot.addEventListener('click', () => goPage(p, true));
+            dots.appendChild(dot);
+        }
+        grid.appendChild(makeButton(i));
+    }
+    $('#panel').appendChild(pages);
+    addSwipe(pages);
+    const page = Math.floor(focus / PAGE_SIZE);
+    renderPager(page);
+    requestAnimationFrame(() => {
+        fitPanel();
+        goPage(page, false);
+    });
+}
+
+const PAGE_SIZE = 15;   // 한 쪽에 5×3개
+let stagePage = 0;      // 지금 보이는 쪽
+
+function renderPager(page) {
+    stagePage = page;
+    const dots = [...$('#page-dots').children];
+    dots.forEach((d, i) => d.setAttribute('aria-current', String(i === page)));
+    $('#page-prev').disabled = page <= 0;
+    $('#page-next').disabled = page >= dots.length - 1;
+}
+
+function goPage(page, smooth) {
+    const pages = $('#panel .stage-pages');
+    if (!pages || page < 0 || page >= pages.children.length) return;
+    renderPager(page);
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    pages.scrollTo({ left: page * pages.clientWidth, behavior: smooth && !calm ? 'smooth' : 'instant' });
+}
+// 좌우로 밀어 넘기기: 아무리 길거나 빠르게 밀어도 한 번에 한 쪽만 넘어간다
+function addSwipe(pages) {
+    let start = null;      // { id, x, y, page, dragging }
+    let swiped = false;    // 민 직후의 클릭은 무시한다
+
+    pages.addEventListener('pointerdown', e => {
+        if (start || e.button !== 0) return;
+        swiped = false;
+        start = { id: e.pointerId, x: e.clientX, y: e.clientY, page: stagePage, dragging: false };
+    });
+    pages.addEventListener('pointermove', e => {
+        if (!start || e.pointerId !== start.id) return;
+        // 창 밖에서 마우스 버튼을 뗀 경우
+        if (e.pointerType === 'mouse' && !(e.buttons & 1)) { finish(e, true); return; }
+        const dx = e.clientX - start.x;
+        if (!start.dragging) {
+            if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(e.clientY - start.y)) return;
+            start.dragging = swiped = true;
+            try { pages.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+        }
+        const w = pages.clientWidth;
+        pages.scrollTo({ left: start.page * w - Math.max(-w, Math.min(w, dx)), behavior: 'instant' });
+    });
+    const finish = (e, cancelled) => {
+        if (!start || e.pointerId !== start.id) return;
+        const { x, page, dragging } = start;
+        start = null;
+        if (!dragging) return;
+        const dx = e.clientX - x;
+        const step = cancelled || Math.abs(dx) < Math.min(40, pages.clientWidth * 0.15) ? 0 : dx < 0 ? 1 : -1;
+        goPage(Math.max(0, Math.min(pages.children.length - 1, page + step)), true);
+    };
+    pages.addEventListener('pointerup', e => finish(e, false));
+    pages.addEventListener('pointercancel', e => finish(e, true));
+    pages.addEventListener('click', e => {
+        if (!swiped) return;
+        swiped = false;
+        e.stopPropagation();
+        e.preventDefault();
+    }, true);
+
+    // 노트북 터치패드로 옆으로 밀 때: 밀기가 멎을 때까지 한 번으로 친다
+    let wheelIdle = 0;
+    pages.addEventListener('wheel', e => {
+        if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+        e.preventDefault();
+        if (!wheelIdle) goPage(stagePage + (e.deltaX > 0 ? 1 : -1), true);
+        clearTimeout(wheelIdle);
+        wheelIdle = setTimeout(() => { wheelIdle = 0; }, 180);
+    }, { passive: false });
+
+    // Tab 키로 다른 쪽의 버튼에 가면 그 쪽을 편다
+    pages.addEventListener('focusin', e => {
+        const page = [...pages.children].indexOf(e.target.closest('.stage-grid'));
+        if (page >= 0 && page !== stagePage) goPage(page, false);
+    });
+}
+
+$('#page-prev').addEventListener('click', () => goPage(stagePage - 1, true));
+$('#page-next').addEventListener('click', () => goPage(stagePage + 1, true));
+document.addEventListener('keydown', e => {
+    if (!$('#stage-modal').classList.contains('open') || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    e.preventDefault();
+    goPage(stagePage + (e.key === 'ArrowLeft' ? -1 : 1), true);
+});
+
+function buildFreeGrid() {
+    const grid = document.createElement('div');
+    grid.className = 'free-grid';
+    FREE_SIZES.forEach(n => {
+        const best = progress.free[n];
+        const btn = document.createElement('button');
+        btn.className = 'free-btn';
+        btn.innerHTML = n + '×' + n + '<small>' + (best ? '최고 ' + formatTime(best) : '기록 없음') + '</small>';
+        btn.addEventListener('click', () => startFree(n));
+        grid.appendChild(btn);
+    });
+    const rnd = document.createElement('button');
+    rnd.className = 'free-btn rnd';
+    rnd.textContent = '무작위';
+    rnd.addEventListener('click', () => {
+        startFree(FREE_SIZES[Math.floor(Math.random() * FREE_SIZES.length)]);
+    });
+    grid.appendChild(rnd);
+    return grid;
+}
+
+// 탭마다 창 크기가 달라지지 않도록, 내용 칸 높이를 항상 자유 탭 높이에 맞춘다.
+// (자유 탭 버튼을 안 보이게 한 번 그려서 잰다. STAGE 탭은 그 높이를 3줄로 나눠 채운다)
+function fitPanel() {
+    const panel = $('#panel');
+    if (!panel.offsetParent) return;   // 창이 닫혀 있으면 잴 수 없다
+    const probe = buildFreeGrid();
+    probe.setAttribute('aria-hidden', 'true');
+    probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;top:0;left:0;right:0;';
+    panel.appendChild(probe);
+    const h = probe.offsetHeight;
+    probe.remove();
+    // 단계 버튼 3줄이 눌리지 않을 만큼은 언제나 남긴다
+    if (h > 0) panel.style.height = Math.max(Math.ceil(h), 164) + 'px';
+}
+window.addEventListener('resize', () => {
+    if (!$('#stage-modal').classList.contains('open')) return;
+    fitPanel();
+    goPage(stagePage, false);
+});
+
+$('#reset-progress').addEventListener('click', () => {
+    showMessage('모든 STAGE의 별과 최고 기록이 지워지고, 열린 퍼즐도 다시 잠겨요. 지운 기록은 되돌릴 수 없어요.', [
+        {
+            label: '모두 지우기', cls: 'danger', onClick: () => {
+                progress = emptyProgress();
+                progress.seenV2 = true;
+                saveProgress();
+                closeModal('settings-modal');
+                startStage(0, 0);
+            }
+        },
+        { label: '취소', cls: 'sub', focus: true }
+    ], '⚠️ 기록을 초기화할까요?');
+});
+
+// ---------- 설정: 배경색 · 효과음 · 배경음 ----------
+const SETTINGS_KEY = 'tetrasquare-v2-settings';
+// bg: 배경 그라데이션, glow: 배경 빛 번짐, cell: 빈 칸·빈 칸 hover·숫자 칸 테두리·숫자 색,
+// nextInk: 다음 단계 버튼 글자·테두리 색 (없으면 숫자 색. 노랑은 노란 배경에서도 잘 읽히는 진한 금색)
+const W = ['rgba(255, 255, 255, 0.65)', 'rgba(255, 255, 255, 0.35)'];
+const THEMES = [
+    { key: 'blue',   name: '파랑', bg: ['#dcebff', '#bcd8ff', '#9cc4ff'], glow: W, cell: ['#f0f6ff', '#e2eeff', '#bed6ff', '#2f6fe0'] },
+    { key: 'sky',    name: '하늘', bg: ['#dbf6ff', '#b5ebff', '#8edcff'], glow: W, cell: ['#f0fbff', '#dcf4ff', '#ade3fb', '#1689c4'] },
+    { key: 'green',  name: '초록', bg: ['#d9fae9', '#b1f1d1', '#8be6b8'], glow: W, cell: ['#effdf6', '#dcf8ea', '#a9e9c8', '#1f9a6a'] },
+    { key: 'yellow', name: '노랑', bg: ['#fff8d1', '#fff0a3', '#ffe476'], glow: W, cell: ['#fffbea', '#fff4c4', '#fbe28a', '#8a6a24'], nextInk: '#926a0c' },
+    { key: 'sunset', name: '살구', bg: ['#ffeadb', '#ffd5b8', '#ffbd92'], glow: W, cell: ['#fff5ee', '#ffe9da', '#ffc9a3', '#cf5d1e'] },
+    { key: 'red',    name: '코랄', bg: ['#ffe2e2', '#ffc6c6', '#ffa8a8'], glow: W, cell: ['#fff3f3', '#ffe3e3', '#ffbcbc', '#b5524f'] },
+    { key: 'pink',   name: '분홍', bg: ['#ffe4f2', '#ffc9e4', '#ffabd6'], glow: W, cell: ['#fff2f9', '#ffe2f0', '#ffbddd', '#cf3c88'] },
+    { key: 'purple', name: '보라', bg: ['#efe6ff', '#dccbff', '#c8afff'], glow: W, cell: ['#f7f2ff', '#ede3ff', '#d4c0ff', '#7148e0'] },
+    { key: 'night',  name: '회색', bg: ['#edf0f7', '#dce1ec', '#c8d0e0'], glow: W, cell: ['#f5f7fb', '#e9ecf3', '#ccd3e1', '#4a5675'] },
+    { key: 'white',  name: '흰색', bg: ['#ffffff', '#f1f4f9', '#e3e8f1'], glow: W, cell: ['#eef2f8', '#e2e8f2', '#c9d3e2', '#334155'] }
+];
+
+function loadSettings() {
+    // countPos: 칠하는 중인 칸 수를 시간 오른쪽(right)·왼쪽(left)에 보이거나 끈다(off)
+    const base = { theme: 'blue', sfx: true, bgm: false, sfxVol: 70, bgmVol: 50, countPos: 'right' };
+    try { return Object.assign(base, JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}); }
+    catch (e) { return base; }
+}
+let settings = loadSettings();
+function saveSettings() {
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* 무시 */ }
+}
+
+THEMES.forEach(t => {
+    const b = document.createElement('button');
+    b.className = 'swatch';
+    b.dataset.theme = t.key;
+    b.setAttribute('role', 'radio');
+    b.setAttribute('aria-label', t.name);
+    b.title = t.name;
+    t.bg.forEach((c, i) => b.style.setProperty('--s' + (i + 1), c));
+    b.addEventListener('click', () => {
+        settings.theme = t.key;
+        saveSettings();
+        renderSettings();
+        sfx('click');
+    });
+    $('#swatches').appendChild(b);
+});
+
+function renderSettings() {
+    const theme = THEMES.find(t => t.key === settings.theme) || THEMES[0];
+    const root = document.documentElement;
+    theme.bg.forEach((c, i) => root.style.setProperty('--bg-' + (i + 1), c));
+    theme.glow.forEach((c, i) => root.style.setProperty('--glow-' + (i + 1), c));
+    ['--cell-empty', '--cell-hover', '--ring', '--num'].forEach((v, i) => root.style.setProperty(v, theme.cell[i]));
+    // 다음 단계 버튼 글자·테두리: 따로 정한 테마만 (없으면 숫자 색)
+    if (theme.nextInk) root.style.setProperty('--next-ink', theme.nextInk);
+    else root.style.removeProperty('--next-ink');
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', theme.bg[1]);
+    // 앱(APK)에서는 휴대폰 상단바·하단바도 배경 위·아래 색으로 맞춘다
+    if (window.TetraApp) TetraApp.setBarColors(theme.bg[0], theme.bg[2]);
+    document.querySelectorAll('.swatch').forEach(b => b.setAttribute('aria-checked', String(b.dataset.theme === theme.key)));
+    ['sfx', 'bgm'].forEach(k => {
+        $('#' + k + '-switch').setAttribute('aria-checked', String(settings[k]));
+        $('#' + k + '-row').classList.toggle('off', !settings[k]);
+        $('#' + k + '-volume').disabled = !settings[k];
+        showVolume(k);
+    });
+    $('#hud').classList.toggle('count-left', settings.countPos === 'left');
+    $('#hud').classList.toggle('count-off', settings.countPos === 'off');
+    document.querySelectorAll('#count-pos button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.pos === settings.countPos)));
+}
+
+document.querySelectorAll('#count-pos button').forEach(b => b.addEventListener('click', () => {
+    settings.countPos = b.dataset.pos;
+    saveSettings();
+    renderSettings();
+    sfx('click');
+}));
+
+$('#settings-button').addEventListener('click', () => openModal('settings-modal'));
+
+// ---------- 전체 화면 ----------
+// 지원하지 않는 곳(아이폰 사파리, 전체 화면을 허용하지 않은 iframe 등)에서는 버튼을 숨긴다
+const fsButton = $('#fullscreen-button');
+const fsElement = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+fsButton.hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+fsButton.addEventListener('click', () => {
+    const root = document.documentElement;
+    const run = fsElement()
+        ? (document.exitFullscreen || document.webkitExitFullscreen).call(document)
+        : (root.requestFullscreen || root.webkitRequestFullscreen).call(root);
+    if (run && run.catch) run.catch(() => showMessage('이 화면에서는 전체 화면을 쓸 수 없어요.'));
+});
+// Esc나 뒤로 가기로 나가도 아이콘이 맞도록, 상태가 바뀔 때마다 고친다
+function renderFullscreen() {
+    const label = fsElement() ? '전체 화면 끝내기' : '전체 화면';
+    fsButton.title = label;
+    fsButton.setAttribute('aria-label', label);
+    fsButton.querySelector('use').setAttribute('href', fsElement() ? '#i-shrink' : '#i-expand');
+}
+['fullscreenchange', 'webkitfullscreenchange'].forEach(type => document.addEventListener(type, renderFullscreen));
+$('#sfx-switch').addEventListener('click', () => {
+    settings.sfx = !settings.sfx;
+    saveSettings();
+    renderSettings();
+    sfx('click');
+});
+$('#bgm-switch').addEventListener('click', () => {
+    settings.bgm = !settings.bgm;
+    saveSettings();
+    renderSettings();
+    if (settings.bgm) startBgm(); else stopBgm();
+});
+
+// 볼륨: 끌면 바로 반영하고, 효과음은 손을 뗄 때 들려준다
+function showVolume(k) {
+    const v = settings[k + 'Vol'];
+    const input = $('#' + k + '-volume');
+    input.value = v;
+    input.style.setProperty('--p', v + '%');
+    $('#' + k + '-volume-val').textContent = v;
+}
+$('#sfx-volume').addEventListener('input', e => {
+    settings.sfxVol = Number(e.target.value);
+    showVolume('sfx');
+    if (sfxBus) sfxBus.gain.value = sfxLevel();
+});
+$('#sfx-volume').addEventListener('change', () => { saveSettings(); sfx('place'); });
+$('#bgm-volume').addEventListener('input', e => {
+    settings.bgmVol = Number(e.target.value);
+    showVolume('bgm');
+    if (bgmTimer) bgmGain.gain.setTargetAtTime(bgmLevel(), audioCtx.currentTime, 0.05);
+});
+$('#bgm-volume').addEventListener('change', saveSettings);
+
+// 소리는 파일 없이 Web Audio로 만든다
+let audioCtx = null;
+let master = null;
+let sfxBus = null;
+
+// 볼륨 0~100 → 실제 음량 (효과음 기본 70, 배경음 기본 50)
+const sfxLevel = () => settings.sfxVol / 100 * 1.4;
+const bgmLevel = () => Math.max(settings.bgmVol / 100 * 0.18, 0.0001);
+
+function audio() {
+    if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        audioCtx = new AC();
+        master = audioCtx.createGain();
+        master.connect(audioCtx.destination);
+        sfxBus = audioCtx.createGain();
+        sfxBus.gain.value = sfxLevel();
+        sfxBus.connect(master);
+    }
+    if (audioCtx.state === 'suspended' && !document.hidden) audioCtx.resume();
+    sleepAudioSoon();
+    return audioCtx;
+}
+
+// 배경음이 꺼져 있으면 마지막 소리가 끝나고 잠시 뒤 오디오를 재운다.
+// 소리가 없어도 오디오가 깨어 있으면 휴대폰 배터리를 계속 쓴다. 다음 소리 때 audio()가 다시 깨운다.
+const AUDIO_SLEEP_MS = 2000;
+let audioSleepTimer = 0;
+function sleepAudioSoon() {
+    clearTimeout(audioSleepTimer);
+    audioSleepTimer = setTimeout(() => {
+        if (audioCtx && !bgmTimer && audioCtx.state === 'running') audioCtx.suspend();
+    }, AUDIO_SLEEP_MS);
+}
+
+function tone(freq, start, dur, { type = 'sine', vol = 0.2, dest = sfxBus, slide = 0 } = {}) {
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, start);
+    if (slide) osc.frequency.exponentialRampToValueAtTime(freq * slide, start + dur);
+    g.gain.setValueAtTime(0.0001, start);
+    g.gain.exponentialRampToValueAtTime(vol, start + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    osc.connect(g);
+    g.connect(dest);
+    osc.start(start);
+    osc.stop(start + dur + 0.02);
+}
+
+function sfx(name, n) {
+    if (!settings.sfx || !audio()) return;
+    const t = audioCtx.currentTime;
+    if (name === 'tick') {
+        // 칠한 칸이 늘수록 음이 올라간다
+        tone(440 * Math.pow(2, Math.min(n, 16) / 12), t, 0.07, { type: 'triangle', vol: 0.12 });
+    } else if (name === 'place') {
+        [523.25, 659.25, 783.99].forEach((f, k) => tone(f, t + k * 0.06, 0.22, { type: 'triangle', vol: 0.16 }));
+    } else if (name === 'erase') {
+        tone(520, t, 0.16, { vol: 0.16, slide: 0.5 });
+    } else if (name === 'fail') {
+        tone(180, t, 0.18, { type: 'square', vol: 0.05, slide: 0.7 });
+    } else if (name === 'clear') {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, k) => tone(f, t + k * 0.11, 0.35, { type: 'triangle', vol: 0.18 }));
+        tone(1318.5, t + 0.48, 0.6, { vol: 0.12 });
+    } else if (name === 'click') {
+        tone(880, t, 0.05, { vol: 0.08 });
+    }
+}
+
+// 배경음: C–Am–F–G 코드에 맞춘 잔잔한 아르페지오를 반복한다
+const BGM_STEP = 60 / 100 / 2;   // 100BPM, 8분음표
+const BGM_CHORDS = [
+    [261.63, 329.63, 392.00, 523.25],
+    [220.00, 261.63, 329.63, 440.00],
+    [174.61, 220.00, 261.63, 349.23],
+    [196.00, 246.94, 293.66, 392.00]
+];
+const BGM_PATTERN = [0, 1, 2, 3, 2, 1, 2, 1];
+let bgmGain = null;
+let bgmTimer = null;
+let bgmNext = 0;
+let bgmStep = 0;
+
+// 1초 앞까지 미리 예약해 두고 0.4초마다 채운다 (자주 깨어나지 않게)
+const BGM_LOOKAHEAD = 1.0;
+const BGM_FILL_MS = 400;
+
+function scheduleBgm() {
+    while (bgmNext < audioCtx.currentTime + BGM_LOOKAHEAD) {
+        const chord = BGM_CHORDS[Math.floor(bgmStep / 8) % BGM_CHORDS.length];
+        const k = bgmStep % 8;
+        tone(chord[BGM_PATTERN[k]], bgmNext, BGM_STEP * 1.8, { vol: 0.5, dest: bgmGain });
+        if (k === 0) tone(chord[0] / 2, bgmNext, BGM_STEP * 8, { type: 'triangle', vol: 0.45, dest: bgmGain });
+        bgmNext += BGM_STEP;
+        bgmStep++;
+    }
+}
+
+function startBgm() {
+    if (bgmTimer || !settings.bgm || !audio()) return;
+    const t = audioCtx.currentTime;
+    bgmGain = audioCtx.createGain();
+    bgmGain.gain.setValueAtTime(0.0001, t);
+    bgmGain.gain.exponentialRampToValueAtTime(bgmLevel(), t + 1.2);
+    bgmGain.connect(master);
+    bgmNext = t + 0.1;
+    bgmStep = 0;
+    scheduleBgm();
+    bgmTimer = setInterval(scheduleBgm, BGM_FILL_MS);
+}
+
+function stopBgm() {
+    if (!bgmTimer) return;
+    clearInterval(bgmTimer);
+    bgmTimer = null;
+    const g = bgmGain;
+    const t = audioCtx.currentTime;
+    g.gain.cancelScheduledValues(t);
+    g.gain.setValueAtTime(Math.max(g.gain.value, 0.0001), t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+    setTimeout(() => g.disconnect(), 600);
+    sleepAudioSoon();
+}
+
+// 브라우저는 화면을 처음 누른 뒤에야 소리를 낼 수 있어, 그때 배경음을 시작한다
+['pointerdown', 'keydown'].forEach(type => document.addEventListener(type, () => {
+    if (settings.bgm) startBgm();
+    else if (settings.sfx) audio();
+}));
+
+// 다른 탭으로 가면 소리도 멈춘다
+document.addEventListener('visibilitychange', () => {
+    if (!audioCtx) return;
+    if (document.hidden) audioCtx.suspend();
+    else if (bgmTimer) audioCtx.resume();   // 효과음만 쓸 때는 다음 소리가 날 때 깨운다
+});
+
+renderSettings();
+
+// ---------- 시작: 마지막으로 하던 단계를 연다 ----------
+(function init() {
+    const { stage, index } = progress.last;
+    if (Number.isInteger(stage) && stage >= 0 && stage < STAGE_COUNT &&
+        Number.isInteger(index) && index >= 0 && index < PUZZLES_PER_STAGE && isUnlocked(stage, index)) {
+        startStage(stage, index);
+    } else {
+        startStage(0, 0);
+    }
+    if (!progress.seenV2) {
+        progress.seenV2 = true;
+        saveProgress();
+        openModal('whatsnew-modal');
+    }
+})();
+</script>
+</body>
+</html>
