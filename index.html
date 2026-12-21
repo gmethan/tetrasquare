@@ -183,6 +183,7 @@
         margin: 0;
         font-size: 38px;
         font-weight: 900;
+        line-height: 1.2;   /* 글꼴이 늦게 와도 높이가 변하지 않게 */
         letter-spacing: -1px;
         text-shadow: 0 3px 14px rgba(0, 0, 0, 0.3);
     }
@@ -702,9 +703,27 @@
     }
 
     /* 단계 선택 */
-    #stage-modal .modal-content { max-width: 480px; }
+    #stage-screen { display: none; }
+    body.picking { justify-content: center; }
+    body.picking #hud, body.picking #board-area, body.picking #side { display: none; }
+    body.picking #layout { grid-template: "top" "stage" / minmax(0, 560px); justify-content: center; }
+    body.picking #title-row { width: 100%; }
+    body.picking #stage-screen {
+        grid-area: stage;
+        display: block;
+        position: relative;
+        width: 100%;
+        padding: 24px 26px 20px;
+        border-radius: 26px;
+        background: var(--panel);
+        color: var(--ink);
+        text-align: center;
+        box-shadow: 0 18px 44px rgba(31, 42, 61, 0.16), 0 0 0 6px rgba(31, 42, 61, 0.05);
+    }
+    #stage-title { margin: 0 0 16px; font-size: 24px; line-height: 1.2; font-weight: 900; letter-spacing: -0.5px; }
 
     #tabs {
+        height: 56px;   /* STAGE 안의 #stage-bar와 같은 높이여야 화면이 바뀔 때 밀리지 않는다 */
         margin-bottom: 14px;
         padding: 4px;
         border-radius: 16px;
@@ -716,7 +735,7 @@
     #tabs[hidden], #stage-bar[hidden] { display: none; }
     /* STAGE 안: 탭 자리에 '목록' 버튼과 STAGE 이름. 높이는 탭과 같게 */
     #stage-bar {
-        height: 54px;
+        height: 56px;
         margin-bottom: 14px;
         padding: 0 12px 0 6px;
         border-radius: 16px;
@@ -727,8 +746,7 @@
         gap: 6px;
         white-space: nowrap;
     }
-    #stage-bar b { display: block; font-size: 17px; font-weight: 900; color: var(--num); line-height: 1.25; }
-    #stage-bar small { font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+    #stage-bar b { display: block; font-size: 18px; font-weight: 900; color: var(--num); line-height: 1.25; }
     #stage-back {
         justify-self: start;
         height: 44px;
@@ -768,11 +786,12 @@
         box-shadow: 0 2px 8px rgba(31, 42, 61, 0.12);
     }
 
-    /* 내용 칸: 높이는 fitPanel()이 자유 탭에 맞춰 정한다.
+    /* 내용 칸: 화면 크기에 맞춘 높이를 3줄(자유 탭은 4줄)로 나눠 채운다.
        버튼 그림자·눌림이 잘리지 않게 쪽마다 안쪽 여백을 두고 그만큼 바깥으로 넓힌다 */
     #panel {
         position: relative;
         margin: 0 -8px;
+        height: max(230px, min(350px, 80vw, calc(var(--vh) - 330px)));
         overflow: hidden;
         overflow: clip;   /* 코드로도 스크롤되지 않게 (지원하지 않으면 hidden) */
     }
@@ -782,9 +801,9 @@
         display: flex;
         will-change: transform;   /* 넘기기는 아래 '밀어 넘기기' 코드가 직접 한다 (한 번에 한 쪽만) */
     }
-    #stage-modal .modal-content, #stage-modal .modal-content * { touch-action: pan-y; }
+    #stage-screen, #stage-screen * { touch-action: pan-y; }
     /* 밀 때 글자가 선택되면 다음번에는 글자 끌기로 바뀌어 넘어가지 않는다 */
-    #stage-modal { user-select: none; -webkit-user-select: none; }
+    #stage-screen { user-select: none; -webkit-user-select: none; }
     .stage-pages .stage-btn:disabled { pointer-events: none; }   /* 잠긴 버튼 위에서도 밀 수 있게 */
     .stage-grid {
         flex: 0 0 100%;
@@ -848,8 +867,10 @@
     }
     @media (hover: hover) { .stage-btn:hover:not(:disabled) { border-color: var(--num); } }
     .stage-btn:active:not(:disabled) { transform: scale(0.95); }
-    .stage-btn .no { font-size: 20px; font-weight: 900; line-height: 1.1; }
-    .stage-btn .sz { font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+    /* 칸 안은 어디서나 [작은 글씨 / 번호 / 상태] 세 줄, 줄 높이를 고정해 목록과 퍼즐 화면의 자리가 똑같다 */
+    .stage-btn .sz { font-size: 11px; font-weight: 600; line-height: 14px; color: var(--ink-soft); }
+    .stage-btn .no { font-size: 20px; font-weight: 900; line-height: 24px; }
+    .stage-btn .foot { height: 16px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; line-height: 16px; color: var(--ink-soft); }
     .stage-btn .st { font-size: 12px; letter-spacing: 1px; color: #d5dce7; }
     .stage-btn .st .on { color: var(--gold); }
     .stage-btn.cleared { background: var(--cell-empty); border-color: var(--ring); }
@@ -862,7 +883,7 @@
         box-shadow: 0 6px 14px rgba(31, 42, 61, 0.15);
         box-shadow: 0 6px 14px color-mix(in srgb, var(--num) 30%, transparent);
     }
-    .stage-btn.current .sz { color: inherit; opacity: 0.75; }
+    .stage-btn.current .sz, .stage-btn.current .foot:not(.st) { color: inherit; opacity: 0.75; }
     .stage-btn.current .st { color: rgba(255, 255, 255, 0.75); }
     .stage-btn.current .st .on { color: var(--gold); }
     .stage-btn:disabled {
@@ -871,18 +892,19 @@
         color: #a9b4c4;
         cursor: not-allowed;
     }
-    .stage-btn:disabled .icon { width: 18px; height: 18px; }
-    .stage-btn:disabled .no + .icon { width: 14px; height: 14px; }   /* 잠긴 STAGE: 번호 아래 작은 자물쇠 */
+    .stage-btn:disabled .icon { width: 14px; height: 14px; color: #a9b4c4; }
 
     .free-grid {
+        height: 100%;
+        grid-auto-rows: minmax(0, 1fr);
         padding: 4px 8px 8px;
         display: grid;
         grid-template-columns: repeat(3, 1fr);
         gap: 8px;
     }
     .free-btn {
-        min-height: 62px;
-        padding: 13px 4px 10px;
+        min-height: 0;
+        padding: 2px 4px;
         border: 1.5px solid var(--line);
         border-radius: 16px;
         background: #fff;
@@ -892,6 +914,7 @@
         cursor: pointer;
         display: flex;
         flex-direction: column;
+        justify-content: center;
         align-items: center;
         gap: 3px;
     }
@@ -900,10 +923,6 @@
     /* 무작위: 크기 버튼 9개(3×3) 아래 가운데(12×12 바로 아래). 모양은 다른 크기 버튼과 똑같이 */
     .free-btn.rnd {
         grid-column: 2;
-        justify-content: center;
-        min-height: 0;
-        height: 50px;
-        padding: 0 4px;
     }
 
     /* 게임 방법 · 새 기능 목록 */
@@ -1114,6 +1133,8 @@
         .button-container button { min-height: 46px; padding: 8px 6px; font-size: 15px; gap: 5px; border-radius: 14px; }
         #hud, #title-row { width: calc(var(--board-size) + 12px); }
         .modal-content { padding: 26px 18px 20px; }
+        body.picking #stage-screen { padding: 20px 16px 16px; border-radius: 22px; }
+        #stage-title { margin-bottom: 14px; font-size: 22px; }
         .stage-grid { gap: 6px; }
         .tab { font-size: 14px; }
     }
@@ -1186,24 +1207,35 @@
         #title-row { grid-template-columns: auto 1fr; }
         .brand { grid-column: 1; gap: 8px; }
         .title-tools { grid-column: 2; gap: 0; }
-        /* 단계 선택: 스크롤 없이 들어가도록 쪽 넘김을 제목 줄로 올리고, 자유 탭은 두 줄로 */
-        #stage-modal .modal-content { padding-top: 16px; padding-bottom: 12px; }
-        #stage-modal .modal-x { top: 10px; }
-        #stage-modal h2 { margin-bottom: 12px; }
-        #tabs, #stage-bar { margin-bottom: 8px; }
-        #pager { position: absolute; top: 10px; left: 18px; margin: 0; gap: 2px; }
+        /* 단계 선택 화면: 왼쪽에 제목·탭·쪽 넘김, 오른쪽에 단계 칸 */
+        body.picking #layout { grid-template-columns: minmax(0, 720px); }
+        body.picking #stage-screen {
+            padding: 14px 18px;
+            display: grid;
+            grid-template: "title panel" auto "tabs panel" auto "pager panel" 1fr / 210px minmax(0, 1fr);
+            column-gap: 18px;
+        }
+        #stage-title { grid-area: title; margin: 4px 0 10px; font-size: 20px; }
+        #tabs, #stage-bar { grid-area: tabs; margin-bottom: 0; }
+        #stage-bar { padding-right: 8px; gap: 4px; }
+        #stage-bar b { font-size: 15px; }
+        #stage-back { padding: 0 8px 0 4px; font-size: 13px; }
+        #stage-stars { font-size: 11px; }
+        #panel { grid-area: panel; height: max(176px, min(260px, calc(var(--vh) - 110px))); }
+        #pager { grid-area: pager; align-self: end; margin: 8px 0 4px; }
         .page-arrow { width: 38px; height: 36px; }
         .stage-grid { gap: 6px; }
         .stage-btn { gap: 0; border-radius: 12px; }
-        .stage-btn .no { font-size: 15px; line-height: 1; }
-        .stage-btn .sz { font-size: 10px; line-height: 1.1; }
-        .stage-btn .st { font-size: 11px; line-height: 1; }
+        .stage-btn .no { font-size: 15px; line-height: 17px; }
+        .stage-btn .sz { font-size: 10px; line-height: 12px; }
+        .stage-btn .foot { height: 14px; font-size: 10px; line-height: 14px; }
+        .stage-btn .st { font-size: 11px; }
         .free-grid { grid-template-columns: repeat(5, 1fr); }
-        .free-btn.rnd { grid-column: auto; height: auto; }
+        .free-btn.rnd { grid-column: auto; }
     }
 </style>
 </head>
-<body>
+<body class="picking">
     <div class="bg-deco" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
 
     <!-- 아이콘 -->
@@ -1270,6 +1302,23 @@
                 </button>
             </div>
         </section>
+
+        <!-- 단계 선택 화면: 처음 열면 나오고, 퍼즐을 고르면 게임 화면으로 바뀐다 (body.picking) -->
+        <section id="stage-screen" aria-labelledby="stage-title">
+            <h2 id="stage-title">단계 선택</h2>
+            <div id="tabs" role="tablist"></div>
+            <div id="stage-bar" hidden>
+                <button id="stage-back" aria-label="STAGE 목록으로"><svg class="icon"><use href="#i-left"/></svg>목록</button>
+                <b id="stage-name"></b>
+                <span id="stage-stars"></span>
+            </div>
+            <div id="panel"></div>
+            <div id="pager">
+                <button class="page-arrow" id="page-prev" aria-label="이전 쪽"><svg class="icon"><use href="#i-left"/></svg></button>
+                <div id="page-dots"></div>
+                <button class="page-arrow" id="page-next" aria-label="다음 쪽"><svg class="icon"><use href="#i-right"/></svg></button>
+            </div>
+        </section>
     </main>
 
     <canvas id="confetti" hidden></canvas>
@@ -1288,26 +1337,6 @@
             </ul>
             <div class="modal-actions">
                 <button class="modal-btn" data-close>시작하기</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- 단계 선택 -->
-    <div id="stage-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="stage-title">
-        <div class="modal-content">
-            <button class="modal-x" data-close aria-label="닫기"><svg class="icon"><use href="#i-x"/></svg></button>
-            <h2 id="stage-title">단계 선택</h2>
-            <div id="tabs" role="tablist"></div>
-            <div id="stage-bar" hidden>
-                <button id="stage-back" aria-label="STAGE 목록으로"><svg class="icon"><use href="#i-left"/></svg>목록</button>
-                <div><b id="stage-name"></b><small id="stage-range"></small></div>
-                <span id="stage-stars"></span>
-            </div>
-            <div id="panel"></div>
-            <div id="pager">
-                <button class="page-arrow" id="page-prev" aria-label="이전 쪽"><svg class="icon"><use href="#i-left"/></svg></button>
-                <div id="page-dots"></div>
-                <button class="page-arrow" id="page-next" aria-label="다음 쪽"><svg class="icon"><use href="#i-right"/></svg></button>
             </div>
         </div>
     </div>
@@ -1710,7 +1739,7 @@ document.querySelectorAll('.modal').forEach(modal => {
 });
 
 document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') ['stage-modal', 'howto-modal', 'message-modal', 'whatsnew-modal', 'settings-modal'].forEach(closeModal);
+    if (e.key === 'Escape') ['howto-modal', 'message-modal', 'whatsnew-modal', 'settings-modal'].forEach(closeModal);
 });
 
 // alert 대신 쓰는 알림창. buttons: [{ label, cls, onClick, focus }], title: 경고 제목 (없으면 숨김)
@@ -1784,7 +1813,8 @@ function loadGame(puzzle, meta) {
         saveProgress();
     }
 
-    ['stage-modal', 'clear-modal', 'message-modal'].forEach(closeModal);
+    ['clear-modal', 'message-modal'].forEach(closeModal);
+    document.body.classList.remove('picking');
     buildBoard();
     resetTimer();
     renderHeader();
@@ -2248,7 +2278,12 @@ function onSolved() {
 
     lastResult = { ms, stars, isNewBest, prevBest };
     renderHeader();
-    setTimeout(() => { confetti(); showClear(); }, 450 + n * 35);
+    const solvedGame = game;
+    setTimeout(() => {
+        if (game !== solvedGame) return;   // 그사이 단계 선택으로 나갔거나 다른 판을 열었다
+        confetti();
+        showClear();
+    }, 450 + n * 35);
 }
 
 function showClear() {
@@ -2352,22 +2387,49 @@ function confetti() {
 // ---------- 단계 선택 ----------
 let viewStage = -1;   // 선택 창에서 펼친 STAGE (-1이면 STAGE 목록)
 
-$('#stage-button').addEventListener('click', () => {
-    // 언제나 STAGE 목록부터 보여 준다
+// 게임을 끝내고 단계 선택 화면(STAGE 목록)으로 간다
+function showStageScreen() {
+    if (drag) cancelDrag();
+    game = null;
+    resetTimer();
+    ['clear-modal', 'message-modal'].forEach(closeModal);
+    document.body.classList.add('picking');
     progress.tab = 'stage';
     viewStage = -1;
-    renderStageModal();
-    openModal('stage-modal');
+    renderStages();
+    window.scrollTo(0, 0);
+}
+
+$('#stage-button').addEventListener('click', () => {
+    // 잃을 것이 없으면(아직 안 칠했거나 다 깬 판) 묻지 않고 바로 간다
+    if (!game || game.solved || filledCount() === 0) { showStageScreen(); return; }
+    showMessage('지금 풀던 퍼즐은 저장되지 않아요.', [
+        { label: '이동하기', onClick: showStageScreen },
+        { label: '계속 풀기', cls: 'sub', focus: true }
+    ], '단계 선택으로 이동할까요?');
 });
 $('#stage-back').addEventListener('click', () => {
     const from = viewStage;
     viewStage = -1;
-    renderStageModal(from);
+    renderStages(from);
 });
 
-// focusStage: STAGE 목록에서 펴 둘 STAGE (없으면 지금 하는 STAGE)
-function renderStageModal(focusStage) {
-    const playing = game && game.mode === 'stage' ? game : null;
+// STAGE에서 다음에 풀 퍼즐 (다 깼으면 마지막 퍼즐)
+function nextPuzzle(stage) {
+    let i = 0;
+    while (i < PUZZLES_PER_STAGE - 1 && stageRecord(stage, i)) i++;
+    return i;
+}
+
+// 지금 풀 STAGE: 마지막으로 하던 STAGE, 그걸 다 깼으면 다음 STAGE
+function currentStage() {
+    const stage = Number(progress.last.stage);
+    if (!(stage >= 0 && stage < STAGE_COUNT) || !isStageOpen(stage)) return 0;
+    return stage + 1 < STAGE_COUNT && isStageOpen(stage + 1) && stageTotals(stage + 1).cleared === 0 ? stage + 1 : stage;
+}
+
+// focusStage: STAGE 목록에서 펴 둘 STAGE (없으면 지금 풀 STAGE)
+function renderStages(focusStage) {
     const inStage = progress.tab === 'stage' && viewStage >= 0;
     const panel = $('#panel');
     panel.innerHTML = '';
@@ -2376,26 +2438,21 @@ function renderStageModal(focusStage) {
     $('#pager').classList.toggle('off', progress.tab === 'free');
 
     if (inStage) {
-        const { min, max } = stageRange(viewStage);
         const totals = stageTotals(viewStage);
         $('#stage-name').textContent = 'STAGE ' + (viewStage + 1);
-        $('#stage-range').textContent = min + '×' + min + ' ~ ' + max + '×' + max;
         $('#stage-stars').textContent = '★ ' + totals.stars + '/' + PUZZLES_PER_STAGE * 3;
-        const here = playing && playing.stage === viewStage;
-        // 하던 퍼즐이 없는 STAGE는 다음에 풀 퍼즐이 있는 쪽을 편다
-        let focus = here ? playing.index : 0;
-        if (!here) while (focus < PUZZLES_PER_STAGE - 1 && stageRecord(viewStage, focus)) focus++;
-        showPages(PUZZLES_PER_STAGE, i => puzzleButton(viewStage, i, here && playing.index === i), focus, '번');
+        const next = nextPuzzle(viewStage);
+        const done = totals.cleared === PUZZLES_PER_STAGE;
+        showPages(PUZZLES_PER_STAGE, i => puzzleButton(viewStage, i, !done && i === next), done ? 0 : next, '번');
         return;
     }
 
     renderTabs();
     if (progress.tab === 'free') {
         panel.appendChild(buildFreeGrid());
-        requestAnimationFrame(fitPanel);
         return;
     }
-    const current = playing ? playing.stage : progress.last.stage;
+    const current = currentStage();
     showPages(STAGE_COUNT, i => stageButton(i, i === current), focusStage === undefined ? current : focusStage, ' STAGE');
 }
 
@@ -2416,7 +2473,7 @@ function renderTabs() {
         btn.addEventListener('click', () => {
             progress.tab = t.key;
             saveProgress();
-            renderStageModal();
+            renderStages();
         });
         tabs.appendChild(btn);
     });
@@ -2433,10 +2490,10 @@ function stageButton(stage, isCurrent) {
     btn.setAttribute('aria-label', 'STAGE ' + (stage + 1) + ', ' + min + '×' + min + '부터 ' + max + '×' + max + '까지, ' +
         (open ? PUZZLES_PER_STAGE + '개 중 ' + cleared + '개 완료' : '잠김, STAGE ' + stage + '을 모두 깨면 열려요'));
     btn.innerHTML = '<span class="sz">STAGE</span><span class="no">' + (stage + 1) + '</span>' +
-        (open ? '<span class="sz">' + cleared + '/' + PUZZLES_PER_STAGE + '</span>' : ICON('lock'));
+        '<span class="foot">' + (open ? cleared + '/' + PUZZLES_PER_STAGE : ICON('lock')) + '</span>';
     btn.addEventListener('click', () => {
         viewStage = stage;
-        renderStageModal();
+        renderStages();
     });
     return btn;
 }
@@ -2451,10 +2508,9 @@ function puzzleButton(stage, i, isCurrent) {
     btn.disabled = !unlocked;
     btn.setAttribute('aria-label', 'STAGE ' + (stage + 1) + '의 ' + (i + 1) + '번, ' + n + '×' + n +
         (!unlocked ? ', 잠김' : rec ? ', 별 ' + rec.stars + '개' : ''));
-    btn.innerHTML = unlocked
-        ? '<span class="no">' + (i + 1) + '</span><span class="sz">' + n + '×' + n + '</span>' +
-          '<span class="st">' + starText(rec ? rec.stars : 0) + '</span>'
-        : ICON('lock') + '<span class="sz">' + n + '×' + n + '</span>';
+    btn.innerHTML = '<span class="sz">' + n + '×' + n + '</span><span class="no">' + (i + 1) + '</span>' +
+        (unlocked ? '<span class="foot st"><span>' + starText(rec ? rec.stars : 0) + '</span></span>'
+                  : '<span class="foot">' + ICON('lock') + '</span>');
     btn.addEventListener('click', () => startStage(stage, i));
     return btn;
 }
@@ -2481,11 +2537,7 @@ function showPages(count, makeButton, focus, unit) {
     }
     $('#panel').appendChild(pages);
     const page = Math.floor(focus / PAGE_SIZE);
-    renderPager(page);
-    requestAnimationFrame(() => {
-        fitPanel();
-        goPage(page, false);
-    });
+    goPage(page, false);
 }
 
 const PAGE_SIZE = 15;   // 한 쪽에 5×3개
@@ -2512,9 +2564,9 @@ function slidePages(pages, page, ms) {
 }
 
 // 밀어 넘기기: 손가락을 그대로 따라오다가, 놓으면 그 속도로 이어서 넘어간다.
-// 짧게 튕겨도 넘어가고, 아무리 길거나 빠르게 밀어도 한 번에 한 쪽만 넘어간다. 창 안 어디서나 밀 수 있다.
+// 짧게 튕겨도 넘어가고, 아무리 길거나 빠르게 밀어도 한 번에 한 쪽만 넘어간다. 단계 칸이 있는 흰 판 어디서나 밀 수 있다.
 (function setupSwipe() {
-    const area = $('#stage-modal .modal-content');
+    const area = $('#stage-screen');
     const panel = $('#panel');
     let drag = null;       // { id, x, y, page, base, w, moves, on }
     let swiped = false;    // 민 직후의 클릭은 무시한다
@@ -2567,7 +2619,7 @@ function slidePages(pages, page, ms) {
         const v = first && last[0] > first[0] && e.timeStamp - last[0] < 60 ? (last[1] - first[1]) / (last[0] - first[0]) : 0;
         let step = 0;
         if (!cancelled) {
-            if (Math.abs(v) > 0.3) step = v * dx > 0 ? -Math.sign(v) : 0;   // 튕기기 (되돌리는 쪽이면 제자리)
+            if (Math.abs(v) > 0.18) step = v * dx > 0 ? -Math.sign(v) : 0;   // 튕기기 (되돌리는 쪽이면 제자리)
             else if (Math.abs(dx) > w * 0.25) step = -Math.sign(dx);
         }
         const to = Math.max(0, Math.min(pages.children.length - 1, page + step));
@@ -2606,7 +2658,7 @@ function slidePages(pages, page, ms) {
 $('#page-prev').addEventListener('click', () => goPage(stagePage - 1, true));
 $('#page-next').addEventListener('click', () => goPage(stagePage + 1, true));
 document.addEventListener('keydown', e => {
-    if (!$('#stage-modal').classList.contains('open') || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+    if (!document.body.classList.contains('picking') || document.querySelector('.modal.open') || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
     e.preventDefault();
     goPage(stagePage + (e.key === 'ArrowLeft' ? -1 : 1), true);
 });
@@ -2632,26 +2684,6 @@ function buildFreeGrid() {
     return grid;
 }
 
-// 탭마다 창 크기가 달라지지 않도록, 내용 칸 높이를 항상 자유 탭 높이에 맞춘다.
-// (자유 탭 버튼을 안 보이게 한 번 그려서 잰다. STAGE 탭은 그 높이를 3줄로 나눠 채운다)
-function fitPanel() {
-    const panel = $('#panel');
-    if (!panel.offsetParent) return;   // 창이 닫혀 있으면 잴 수 없다
-    const probe = buildFreeGrid();
-    probe.setAttribute('aria-hidden', 'true');
-    probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;top:0;left:0;right:0;';
-    panel.appendChild(probe);
-    const h = probe.offsetHeight;
-    probe.remove();
-    // 단계 버튼 3줄이 눌리지 않을 만큼은 언제나 남긴다
-    if (h > 0) panel.style.height = Math.max(Math.ceil(h), 164) + 'px';
-}
-window.addEventListener('resize', () => {
-    if (!$('#stage-modal').classList.contains('open')) return;
-    fitPanel();
-    goPage(stagePage, false);
-});
-
 $('#reset-progress').addEventListener('click', () => {
     showMessage('모든 STAGE의 별과 최고 기록이 지워지고, 열린 퍼즐도 다시 잠겨요. 지운 기록은 되돌릴 수 없어요.', [
         {
@@ -2660,7 +2692,7 @@ $('#reset-progress').addEventListener('click', () => {
                 progress.seenV2 = true;
                 saveProgress();
                 closeModal('settings-modal');
-                startStage(0, 0);
+                showStageScreen();
             }
         },
         { label: '취소', cls: 'sub', focus: true }
@@ -2941,15 +2973,9 @@ document.addEventListener('visibilitychange', () => {
 
 renderSettings();
 
-// ---------- 시작: 마지막으로 하던 단계를 연다 ----------
+// ---------- 시작: 단계 선택 화면부터 보여 준다 ----------
 (function init() {
-    const { stage, index } = progress.last;
-    if (Number.isInteger(stage) && stage >= 0 && stage < STAGE_COUNT &&
-        Number.isInteger(index) && index >= 0 && index < PUZZLES_PER_STAGE && isUnlocked(stage, index)) {
-        startStage(stage, index);
-    } else {
-        startStage(0, 0);
-    }
+    showStageScreen();
     if (!progress.seenV2) {
         progress.seenV2 = true;
         saveProgress();
