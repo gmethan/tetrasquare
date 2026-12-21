@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#bcd8ff">
 <title>테트라스퀘어 v2.01</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cg%20transform%3D%22rotate%28-8%2032%2032%29%22%3E%3Crect%20x%3D%225%22%20y%3D%225%22%20width%3D%2225%22%20height%3D%2225%22%20rx%3D%227%22%20fill%3D%22%23ff6b6b%22/%3E%3Crect%20x%3D%2234%22%20y%3D%225%22%20width%3D%2225%22%20height%3D%2225%22%20rx%3D%227%22%20fill%3D%22%23fab005%22/%3E%3Crect%20x%3D%225%22%20y%3D%2234%22%20width%3D%2225%22%20height%3D%2225%22%20rx%3D%227%22%20fill%3D%22%2320c997%22/%3E%3Crect%20x%3D%2234%22%20y%3D%2234%22%20width%3D%2225%22%20height%3D%2225%22%20rx%3D%227%22%20fill%3D%22%235ad1ff%22/%3E%3C/g%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/png;base64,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">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
     :root {
@@ -772,14 +774,17 @@
         position: relative;
         margin: 0 -8px;
         overflow: hidden;
+        overflow: clip;   /* 코드로도 스크롤되지 않게 (지원하지 않으면 hidden) */
     }
     /* 단계 쪽: 한 쪽에 5×3개씩, 좌우로 밀거나 화살표로 넘긴다 */
     .stage-pages {
         height: 100%;
         display: flex;
-        overflow: hidden;   /* 넘기기는 addSwipe()가 직접 한다 (한 번에 한 쪽만) */
+        will-change: transform;   /* 넘기기는 아래 '밀어 넘기기' 코드가 직접 한다 (한 번에 한 쪽만) */
     }
-    .stage-pages, .stage-pages * { touch-action: pan-y; }
+    #stage-modal .modal-content, #stage-modal .modal-content * { touch-action: pan-y; }
+    /* 밀 때 글자가 선택되면 다음번에는 글자 끌기로 바뀌어 넘어가지 않는다 */
+    #stage-modal { user-select: none; -webkit-user-select: none; }
     .stage-pages .stage-btn:disabled { pointer-events: none; }   /* 잠긴 버튼 위에서도 밀 수 있게 */
     .stage-grid {
         flex: 0 0 100%;
@@ -2475,7 +2480,6 @@ function showPages(count, makeButton, focus, unit) {
         grid.appendChild(makeButton(i));
     }
     $('#panel').appendChild(pages);
-    addSwipe(pages);
     const page = Math.floor(focus / PAGE_SIZE);
     renderPager(page);
     requestAnimationFrame(() => {
@@ -2499,44 +2503,81 @@ function goPage(page, smooth) {
     const pages = $('#panel .stage-pages');
     if (!pages || page < 0 || page >= pages.children.length) return;
     renderPager(page);
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    pages.scrollTo({ left: page * pages.clientWidth, behavior: smooth && !calm ? 'smooth' : 'instant' });
+    slidePages(pages, page, smooth ? 280 : 0);
 }
-// 좌우로 밀어 넘기기: 아무리 길거나 빠르게 밀어도 한 번에 한 쪽만 넘어간다
-function addSwipe(pages) {
-    let start = null;      // { id, x, y, page, dragging }
-    let swiped = false;    // 민 직후의 클릭은 무시한다
+function slidePages(pages, page, ms) {
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    pages.style.transition = ms && !calm ? 'transform ' + Math.round(ms) + 'ms cubic-bezier(0.2, 0.8, 0.25, 1)' : 'none';
+    pages.style.transform = 'translate3d(' + -page * 100 + '%, 0, 0)';
+}
 
-    pages.addEventListener('pointerdown', e => {
-        if (start || e.button !== 0) return;
+// 밀어 넘기기: 손가락을 그대로 따라오다가, 놓으면 그 속도로 이어서 넘어간다.
+// 짧게 튕겨도 넘어가고, 아무리 길거나 빠르게 밀어도 한 번에 한 쪽만 넘어간다. 창 안 어디서나 밀 수 있다.
+(function setupSwipe() {
+    const area = $('#stage-modal .modal-content');
+    const panel = $('#panel');
+    let drag = null;       // { id, x, y, page, base, w, moves, on }
+    let swiped = false;    // 민 직후의 클릭은 무시한다
+    const pagesNow = () => $('#panel .stage-pages');
+
+    area.addEventListener('pointerdown', e => {
         swiped = false;
-        start = { id: e.pointerId, x: e.clientX, y: e.clientY, page: stagePage, dragging: false };
+        if (drag || e.button !== 0 || !pagesNow()) return;
+        drag = { id: e.pointerId, x: e.clientX, y: e.clientY, page: stagePage, moves: [[e.timeStamp, e.clientX]], on: false };
     });
-    pages.addEventListener('pointermove', e => {
-        if (!start || e.pointerId !== start.id) return;
+    area.addEventListener('pointermove', e => {
+        if (!drag || e.pointerId !== drag.id) return;
         // 창 밖에서 마우스 버튼을 뗀 경우
         if (e.pointerType === 'mouse' && !(e.buttons & 1)) { finish(e, true); return; }
-        const dx = e.clientX - start.x;
-        if (!start.dragging) {
-            if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(e.clientY - start.y)) return;
-            start.dragging = swiped = true;
-            try { pages.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+        const pages = pagesNow();
+        if (!pages) { drag = null; return; }
+        if (!drag.on) {
+            const mx = Math.abs(e.clientX - drag.x);
+            const my = Math.abs(e.clientY - drag.y);
+            if (Math.max(mx, my) < 6) return;
+            if (my > mx) { drag = null; return; }   // 위아래로 움직이면 밀기가 아니다
+            drag.on = swiped = true;
+            drag.x += Math.sign(e.clientX - drag.x) * 6;   // 밀기로 판단하는 데 쓴 만큼 빼야 덜컥 튀지 않는다
+            drag.w = panel.clientWidth;
+            // 넘어가는 중에 다시 잡으면 지금 보이는 자리에서 이어서 끈다
+            drag.base = new DOMMatrix(getComputedStyle(pages).transform).m41;
+            pages.style.transition = 'none';
+            try { area.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
         }
-        const w = pages.clientWidth;
-        pages.scrollTo({ left: start.page * w - Math.max(-w, Math.min(w, dx)), behavior: 'instant' });
+        const { page, base, w } = drag;
+        drag.moves.push([e.timeStamp, e.clientX]);
+        while (drag.moves.length > 2 && e.timeStamp - drag.moves[0][0] > 80) drag.moves.shift();
+        let x = Math.max(-(page + 1) * w, Math.min(-(page - 1) * w, base + e.clientX - drag.x));
+        // 첫 쪽·끝 쪽에서는 고무줄처럼 조금만 끌려온다
+        const end = -(pages.children.length - 1) * w;
+        if (x > 0) x *= 0.25;
+        else if (x < end) x = end + (x - end) * 0.25;
+        pages.style.transform = 'translate3d(' + x + 'px, 0, 0)';
     });
-    const finish = (e, cancelled) => {
-        if (!start || e.pointerId !== start.id) return;
-        const { x, page, dragging } = start;
-        start = null;
-        if (!dragging) return;
-        const dx = e.clientX - x;
-        const step = cancelled || Math.abs(dx) < Math.min(40, pages.clientWidth * 0.15) ? 0 : dx < 0 ? 1 : -1;
-        goPage(Math.max(0, Math.min(pages.children.length - 1, page + step)), true);
-    };
-    pages.addEventListener('pointerup', e => finish(e, false));
-    pages.addEventListener('pointercancel', e => finish(e, true));
-    pages.addEventListener('click', e => {
+    function finish(e, cancelled) {
+        if (!drag || e.pointerId !== drag.id) return;
+        const { page, w, moves, on } = drag;
+        const dx = cancelled ? 0 : e.clientX - drag.x;
+        drag = null;
+        const pages = pagesNow();
+        if (!on || !pages) return;
+        // 놓기 직전의 속도(px/ms). 멈췄다가 놓으면 0
+        const first = moves[0];
+        const last = moves[moves.length - 1];
+        const v = first && last[0] > first[0] && e.timeStamp - last[0] < 60 ? (last[1] - first[1]) / (last[0] - first[0]) : 0;
+        let step = 0;
+        if (!cancelled) {
+            if (Math.abs(v) > 0.3) step = v * dx > 0 ? -Math.sign(v) : 0;   // 튕기기 (되돌리는 쪽이면 제자리)
+            else if (Math.abs(dx) > w * 0.25) step = -Math.sign(dx);
+        }
+        const to = Math.max(0, Math.min(pages.children.length - 1, page + step));
+        const left = Math.abs(-to * w - new DOMMatrix(getComputedStyle(pages).transform).m41);
+        renderPager(to);
+        slidePages(pages, to, Math.max(180, Math.min(300, v ? left / Math.abs(v) * 2 : 300)));
+    }
+    area.addEventListener('pointerup', e => finish(e, false));
+    area.addEventListener('pointercancel', e => finish(e, true));
+    area.addEventListener('click', e => {
         if (!swiped) return;
         swiped = false;
         e.stopPropagation();
@@ -2545,7 +2586,7 @@ function addSwipe(pages) {
 
     // 노트북 터치패드로 옆으로 밀 때: 밀기가 멎을 때까지 한 번으로 친다
     let wheelIdle = 0;
-    pages.addEventListener('wheel', e => {
+    area.addEventListener('wheel', e => {
         if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
         e.preventDefault();
         if (!wheelIdle) goPage(stagePage + (e.deltaX > 0 ? 1 : -1), true);
@@ -2554,11 +2595,13 @@ function addSwipe(pages) {
     }, { passive: false });
 
     // Tab 키로 다른 쪽의 버튼에 가면 그 쪽을 편다
-    pages.addEventListener('focusin', e => {
-        const page = [...pages.children].indexOf(e.target.closest('.stage-grid'));
+    panel.addEventListener('focusin', e => {
+        panel.scrollLeft = 0;
+        const pages = pagesNow();
+        const page = pages ? [...pages.children].indexOf(e.target.closest('.stage-grid')) : -1;
         if (page >= 0 && page !== stagePage) goPage(page, false);
     });
-}
+})();
 
 $('#page-prev').addEventListener('click', () => goPage(stagePage - 1, true));
 $('#page-next').addEventListener('click', () => goPage(stagePage + 1, true));
