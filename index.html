@@ -1062,6 +1062,9 @@
     #clear-hint { margin-top: 8px; color: var(--ink-soft); font-size: 13px; }
 
     #message-text { margin: 0; color: var(--ink); font-size: 17px; font-weight: 600; line-height: 1.6; word-break: keep-all; }
+    /* 버튼이 둘이면 좌우로: 왼쪽 취소, 오른쪽 실행 */
+    #message-actions { flex-direction: row-reverse; }
+    #message-actions .modal-btn { flex: 1 1 0; min-width: 0; padding: 12px 8px; font-size: 16px; }
     #message-title { margin-bottom: 10px; font-size: 20px; }
     #message-modal .modal-content { max-width: 340px; padding: 26px 22px 20px; }
 
@@ -1459,7 +1462,7 @@
     </div>
 
     <!-- 알림 / 확인 -->
-    <div id="message-modal" class="modal" role="alertdialog" aria-modal="true" aria-describedby="message-text">
+    <div id="message-modal" class="modal" role="alertdialog" aria-modal="true" aria-labelledby="message-title" aria-describedby="message-text">
         <div class="modal-content">
             <h2 id="message-title" hidden></h2>
             <p id="message-text"></p>
@@ -1760,6 +1763,7 @@ function showMessage(text, buttons, title) {
     $('#message-title').textContent = title || '';
     $('#message-title').hidden = !title;
     $('#message-text').textContent = text;
+    $('#message-text').hidden = !text;
     const actions = $('#message-actions');
     actions.innerHTML = '';
     (buttons || [{ label: '확인' }]).forEach(b => {
@@ -2140,7 +2144,7 @@ let timerRunning = false;
 let timerFrame = 0;
 let timerStart = 0;
 let elapsed = 0;
-let pausedByHide = false;
+let paused = false;     // 창이 떠 있거나 화면이 꺼져 잠시 멈춤
 
 function startTimer() {
     if (timerRunning || game.solved) return;
@@ -2181,23 +2185,28 @@ function stopTimer() {
 function resetTimer() {
     clearInterval(timerFrame);
     timerRunning = false;
-    pausedByHide = false;
+    paused = false;
     elapsed = 0;
     lastResult = null;
     $('#hud-timer').classList.remove('running');
     renderTimer(0);
 }
 
-// 다른 앱으로 가거나 화면이 꺼지면 시간도 멈춘다
-document.addEventListener('visibilitychange', () => {
-    if (document.hidden && timerRunning) {
+// 창(설정·게임 방법·확인 등)이 떠 있거나, 다른 앱으로 가거나 화면이 꺼지면 시간도 멈춘다.
+// 모두 끝나면 멈춘 데서 이어 간다.
+function updatePause() {
+    const blocked = document.hidden || !!document.querySelector('.modal.open');
+    if (blocked && timerRunning) {
         stopTimer();
-        pausedByHide = true;
-    } else if (!document.hidden && pausedByHide) {
-        pausedByHide = false;
+        paused = true;
+    } else if (!blocked && paused) {
+        paused = false;
         startTimer();
     }
-});
+}
+document.addEventListener('visibilitychange', updatePause);
+const modalWatcher = new MutationObserver(updatePause);
+document.querySelectorAll('.modal').forEach(m => modalWatcher.observe(m, { attributes: true, attributeFilter: ['class'] }));
 
 // ---------- 버튼 ----------
 $('#how-to-play-button').addEventListener('click', () => openModal('howto-modal'));
@@ -2414,9 +2423,9 @@ function showStageScreen() {
 }
 
 $('#stage-button').addEventListener('click', () => {
-    // 잃을 것이 없으면(아직 안 칠했거나 다 깬 판) 묻지 않고 바로 간다
-    if (!game || game.solved || filledCount() === 0) { showStageScreen(); return; }
-    showMessage('지금 풀던 퍼즐은 저장되지 않아요.', [
+    // 게임 중에는 언제나 물어본다. 다 깬 판만 기록이 이미 저장됐으므로 바로 간다
+    if (!game || game.solved) { showStageScreen(); return; }
+    showMessage('', [
         { label: '이동하기', onClick: showStageScreen },
         { label: '계속 풀기', cls: 'sub', focus: true }
     ], '단계 선택으로 이동할까요?');
