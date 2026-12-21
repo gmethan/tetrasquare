@@ -853,10 +853,12 @@
         min-width: 0;
         min-height: 0;
         padding: 2px;
-        border: 1.5px solid var(--line);
+        border: 1.5px solid var(--ring);
+        border-color: color-mix(in srgb, var(--num) 45%, #fff);
         border-radius: 16px;
-        background: #fff;
-        color: var(--ink);
+        background: var(--bg-1);   /* 고른 배경색의 연한 색: 잠긴 회색 칸과 한눈에 구분된다 */
+        color: var(--num);
+        color: color-mix(in srgb, var(--num) 80%, #000);
         cursor: pointer;
         display: flex;
         flex-direction: column;
@@ -865,27 +867,38 @@
         gap: 2px;
         transition: transform 0.12s, border-color 0.2s;
     }
-    @media (hover: hover) { .stage-btn:hover:not(:disabled) { border-color: var(--num); } }
     .stage-btn:active:not(:disabled) { transform: scale(0.95); }
     /* 칸 안은 어디서나 [작은 글씨 / 번호 / 상태] 세 줄, 줄 높이를 고정해 목록과 퍼즐 화면의 자리가 똑같다 */
     .stage-btn .sz { font-size: 11px; font-weight: 600; line-height: 14px; color: var(--ink-soft); }
     .stage-btn .no { font-size: 20px; font-weight: 900; line-height: 24px; }
     .stage-btn .foot { height: 16px; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; line-height: 16px; color: var(--ink-soft); }
-    .stage-btn .st { font-size: 12px; letter-spacing: 1px; color: #d5dce7; }
+    .stage-btn .st { font-size: 12px; letter-spacing: 1px; color: #c3cede; color: color-mix(in srgb, var(--num) 40%, #fff); }
     .stage-btn .st .on { color: var(--gold); }
-    .stage-btn.cleared { background: var(--cell-empty); border-color: var(--ring); }
-    /* 지금 하는 단계: 고른 배경색 그라데이션으로 채우고 숫자 색으로 테두리·글자 */
-    .stage-btn.current {
-        border: 2px solid var(--num);
+    /* 열린 칸은 모두 연한 색. 마우스를 올리거나(PC) 누르는 동안(터치) 고른 배경색 그라데이션으로 진해진다 */
+    @media (hover: hover) {
+        .stage-btn:hover:not(:disabled) {
+            border-color: var(--num);
+            background: linear-gradient(135deg, var(--bg-2), var(--bg-3));
+            color: var(--num);
+            color: color-mix(in srgb, var(--num) 80%, #000);
+            box-shadow: 0 6px 14px rgba(31, 42, 61, 0.15);
+            box-shadow: 0 6px 14px color-mix(in srgb, var(--num) 30%, transparent);
+        }
+        .stage-btn:hover:not(:disabled) .sz, .stage-btn:hover:not(:disabled) .foot:not(.st) { color: inherit; opacity: 0.75; }
+        .stage-btn:hover:not(:disabled) .st { color: rgba(255, 255, 255, 0.75); }
+        .stage-btn:hover:not(:disabled) .st .on { color: var(--gold); }
+    }
+    .stage-btn:active:not(:disabled) {
+        border-color: var(--num);
         background: linear-gradient(135deg, var(--bg-2), var(--bg-3));
         color: var(--num);
         color: color-mix(in srgb, var(--num) 80%, #000);
         box-shadow: 0 6px 14px rgba(31, 42, 61, 0.15);
         box-shadow: 0 6px 14px color-mix(in srgb, var(--num) 30%, transparent);
     }
-    .stage-btn.current .sz, .stage-btn.current .foot:not(.st) { color: inherit; opacity: 0.75; }
-    .stage-btn.current .st { color: rgba(255, 255, 255, 0.75); }
-    .stage-btn.current .st .on { color: var(--gold); }
+    .stage-btn:active:not(:disabled) .sz, .stage-btn:active:not(:disabled) .foot:not(.st) { color: inherit; opacity: 0.75; }
+    .stage-btn:active:not(:disabled) .st { color: rgba(255, 255, 255, 0.75); }
+    .stage-btn:active:not(:disabled) .st .on { color: var(--gold); }
     .stage-btn:disabled {
         background: var(--surface-2);
         border-color: transparent;
@@ -2485,7 +2498,8 @@ function stageButton(stage, isCurrent) {
     const { cleared } = stageTotals(stage);
     const open = isStageOpen(stage);
     const btn = document.createElement('button');
-    btn.className = 'stage-btn' + (!open ? '' : isCurrent ? ' current' : cleared === PUZZLES_PER_STAGE ? ' cleared' : '');
+    btn.className = 'stage-btn';
+    if (isCurrent) btn.setAttribute('aria-current', 'true');   // 지금 풀 차례 (화면 낭독기용)
     btn.disabled = !open;
     btn.setAttribute('aria-label', 'STAGE ' + (stage + 1) + ', ' + min + '×' + min + '부터 ' + max + '×' + max + '까지, ' +
         (open ? PUZZLES_PER_STAGE + '개 중 ' + cleared + '개 완료' : '잠김, STAGE ' + stage + '을 모두 깨면 열려요'));
@@ -2504,7 +2518,8 @@ function puzzleButton(stage, i, isCurrent) {
     const rec = stageRecord(stage, i);
     const unlocked = isUnlocked(stage, i);
     const btn = document.createElement('button');
-    btn.className = 'stage-btn' + (isCurrent ? ' current' : rec ? ' cleared' : '');
+    btn.className = 'stage-btn';
+    if (isCurrent) btn.setAttribute('aria-current', 'true');
     btn.disabled = !unlocked;
     btn.setAttribute('aria-label', 'STAGE ' + (stage + 1) + '의 ' + (i + 1) + '번, ' + n + '×' + n +
         (!unlocked ? ', 잠김' : rec ? ', 별 ' + rec.stars + '개' : ''));
